@@ -1,15 +1,16 @@
 (function () {
+  var T = window.T || function (a) { return a; };
   var box = document.getElementById('music');
   if (!box) return;
 
   var BUILTIN = [
-    { id: 'beyaz', n: 'Beyaz gürültü', src: 'sounds/beyaz.m4a' },
-    { id: 'fan', n: 'Fan', src: 'sounds/fan.m4a' },
-    { id: 'yagmur', n: 'Yağmur', src: 'sounds/yagmur.m4a' },
-    { id: 'kalp', n: 'Kalp atışı', src: 'sounds/kalp.m4a' },
-    { id: 'muzik', n: 'Müzik kutusu', src: 'sounds/muzik.m4a' }
+    { id: 'beyaz', n: T('Beyaz gürültü', 'White noise'), src: 'sounds/beyaz.m4a' },
+    { id: 'fan', n: T('Fan', 'Fan'), src: 'sounds/fan.m4a' },
+    { id: 'yagmur', n: T('Yağmur', 'Rain'), src: 'sounds/yagmur.m4a' },
+    { id: 'kalp', n: T('Kalp atışı', 'Heartbeat'), src: 'sounds/kalp.m4a' },
+    { id: 'muzik', n: T('Müzik kutusu', 'Music box'), src: 'sounds/muzik.m4a' }
   ];
-  var TIMERS = [{ m: 30, t: '30 dk' }, { m: 60, t: '1 saat' }, { m: 90, t: '1,5 saat' }, { m: 0, t: 'Sürekli' }];
+  var TIMERS = [{ m: 30, t: T('30 dk', '30 min') }, { m: 60, t: T('1 saat', '1 hour') }, { m: 90, t: T('1,5 saat', '1.5 hours') }, { m: 0, t: T('Sürekli', 'Continuous') }];
   var LS = 'uyku-ses-ayar';
 
   function load() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }
@@ -65,21 +66,21 @@
   var volOK = (function () { try { audio.volume = 0.5; return audio.volume === 0.5; } catch (e) { return false; } })();
 
   box.innerHTML =
-    '<h2 style="margin-bottom:8px">Uyku sesi</h2>' +
+    '<h2 style="margin-bottom:8px">' + T('Uyku sesi', 'Sleep sound') + '</h2>' +
     '<div class="chips" id="m-b"></div>' +
-    '<p class="sub" style="margin:14px 0 6px;font-size:13px">Kendi dosyalarım (mp3, m4a, wav…)</p>' +
+    '<p class="sub" style="margin:14px 0 6px;font-size:13px">' + T('Kendi dosyalarım (mp3, m4a, wav…)', 'My own files (mp3, m4a, wav…)') + '</p>' +
     '<div class="chips" id="m-u"></div>' +
-    '<div class="actions" style="margin-top:10px"><button class="btn sec small" id="m-add" type="button">Dosya ekle</button>' +
+    '<div class="actions" style="margin-top:10px"><button class="btn sec small" id="m-add" type="button">' + T('Dosya ekle', 'Add file') + '</button>' +
     '<input id="m-file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden></div>' +
-    '<div class="actions"><button class="btn" id="m-play" type="button">Çal</button></div>' +
-    '<div class="field" id="m-volf" style="margin:14px 0 0"><label for="m-vol">Ses seviyesi</label><input id="m-vol" type="range" min="0" max="100" step="1"></div>' +
-    '<div class="field" style="margin:14px 0 0"><span class="lb">Kapanma süresi</span><div class="chips" id="m-t"></div><p class="sub" id="m-left" style="font-size:13px;margin:0"></p></div>' +
-    '<label class="chk" id="m-wakel" hidden><input type="checkbox" id="m-wake"> Ekran kendiliğinden kapanmasın</label>' +
+    '<div class="actions"><button class="btn" id="m-play" type="button">' + T('Çal', 'Play') + '</button></div>' +
+    '<div class="field" id="m-volf" style="margin:14px 0 0"><label for="m-vol">' + T('Ses seviyesi', 'Volume') + '</label><input id="m-vol" type="range" min="0" max="100" step="1"></div>' +
+    '<div class="field" style="margin:14px 0 0"><span class="lb">' + T('Kapanma süresi', 'Sleep timer') + '</span><div class="chips" id="m-t"></div><p class="sub" id="m-left" style="font-size:13px;margin:0"></p></div>' +
+    '<label class="chk" id="m-wakel" hidden><input type="checkbox" id="m-wake"> ' + T('Ekran kendiliğinden kapanmasın', 'Keep the screen on') + '</label>' +
     '<p class="sub" id="m-note" style="font-size:13px;margin:12px 0 0"></p>';
   box.appendChild(audio);
 
   var $ = function (id) { return document.getElementById(id); };
-  $('m-note').textContent = 'Başlattıktan sonra ekranı kilitleyebilirsiniz. Android’de ses devam eder. iPhone’da ana ekrana eklenmiş uygulamadan açarsanız genelde devam eder; kesilirse “Ekran kendiliğinden kapanmasın” kutusunu işaretleyip ekranı açık bırakın.';
+  $('m-note').textContent = T('Başlattıktan sonra ekranı kilitleyebilirsiniz. Android’de ses devam eder. iPhone’da ana ekrana eklenmiş uygulamadan açarsanız genelde devam eder; kesilirse “Ekran kendiliğinden kapanmasın” kutusunu işaretleyip ekranı açık bırakın.', 'After you start it you can lock the screen. On Android the sound keeps playing. On iPhone it usually keeps playing if you open the app from the home screen; if it cuts out, tick “Keep the screen on” and leave the screen on.');
   if (!volOK) $('m-volf').hidden = true;
   if ('wakeLock' in navigator) $('m-wakel').hidden = false;
   $('m-vol').value = Math.round(vol * 100);
@@ -100,24 +101,24 @@
       bb.appendChild(chip(s.n, cur && cur.key === 'b:' + s.id, function () { select({ key: 'b:' + s.id, n: s.n, src: s.src }); }));
     });
     if (!files.length) {
-      var p = document.createElement('span'); p.className = 'sub'; p.style.fontSize = '13px'; p.textContent = 'Henüz dosya eklenmedi.'; ub.appendChild(p);
+      var p = document.createElement('span'); p.className = 'sub'; p.style.fontSize = '13px'; p.textContent = T('Henüz dosya eklenmedi.', 'No files added yet.'); ub.appendChild(p);
     }
     files.forEach(function (f) {
       var w = document.createElement('span'); w.className = 'uchip';
       var key = 'u:' + f.id;
       var c = chip(f.name.replace(/\.[^.]+$/, ''), cur && cur.key === key, function () { select({ key: key, n: f.name.replace(/\.[^.]+$/, ''), blob: f.blob }); });
-      var x = document.createElement('button'); x.type = 'button'; x.className = 'chip x'; x.textContent = '×'; x.setAttribute('aria-label', f.name + ' dosyasını sil');
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'chip x'; x.textContent = '×'; x.setAttribute('aria-label', T('{n} dosyasını sil', 'Delete file {n}', { n: f.name }));
       x.onclick = function () {
-        if (!confirm('“' + f.name + '” silinsin mi?')) return;
+        if (!confirm(T('“{n}” silinsin mi?', 'Delete “{n}”?', { n: f.name }))) return;
         if (cur && cur.key === key) stop();
-        delFile(f.id).then(refreshFiles, function () { toast('Silinemedi'); });
+        delFile(f.id).then(refreshFiles, function () { toast(T('Silinemedi', 'Could not delete')); });
       };
       w.appendChild(c); w.appendChild(x); ub.appendChild(w);
     });
     TIMERS.forEach(function (t) {
       tb.appendChild(chip(t.t, timerMin === t.m, function () { timerMin = t.m; save(); if (playing) armTimer(); render(); }));
     });
-    $('m-play').textContent = playing ? 'Durdur' : 'Çal';
+    $('m-play').textContent = playing ? T('Durdur', 'Stop') : T('Çal', 'Play');
   }
 
   function refreshFiles() {
@@ -150,7 +151,7 @@
     if (volOK) audio.volume = vol;
     var p = audio.play();
     playing = true; render(); armTimer(); media(); wake();
-    if (p && p.catch) p.catch(function () { playing = false; render(); toast('Çalınamadı. Dosya bu telefonda desteklenmiyor olabilir.'); });
+    if (p && p.catch) p.catch(function () { playing = false; render(); toast(T('Çalınamadı. Dosya bu telefonda desteklenmiyor olabilir.', 'Could not play. This file may not be supported on this phone.')); });
   }
 
   function stop() {
@@ -168,17 +169,17 @@
     if (!playing) return;
     if (!endAt) { $('m-left').textContent = ''; return; }
     var left = endAt - Date.now();
-    if (left <= 0) { stop(); toast('Süre doldu, ses kapandı'); return; }
+    if (left <= 0) { stop(); toast(T('Süre doldu, ses kapandı', 'Time is up, sound stopped')); return; }
     if (volOK && left < 12000) audio.volume = Math.max(0, vol * left / 12000);
     var m = Math.ceil(left / 60000);
-    $('m-left').textContent = m + ' dk sonra kapanacak';
+    $('m-left').textContent = T('{m} dk sonra kapanacak', 'Stops in {m} min', { m: m });
   }
   setInterval(tick, 1000);
   audio.addEventListener('timeupdate', tick);
 
   audio.addEventListener('error', function () {
     if (!loadedKey) return;
-    playing = false; render(); toast('Bu dosya çalınamadı. mp3 ya da m4a deneyin.');
+    playing = false; render(); toast(T('Bu dosya çalınamadı. mp3 ya da m4a deneyin.', 'This file could not be played. Try mp3 or m4a.'));
   });
   // sistem (kilit ekranı, kulaklık) durdurduysa düğmeyi uydur
   audio.addEventListener('pause', function () { if (playing && !audio.ended && document.visibilityState === 'visible') { playing = false; render(); } });
@@ -212,14 +213,14 @@
     var list = Array.prototype.slice.call(this.files || []); this.value = '';
     if (!list.length) return;
     var ok = list.filter(function (f) { return /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(f.name); });
-    if (ok.length < list.length) toast('Ses olmayan dosyalar atlandı');
+    if (ok.length < list.length) toast(T('Ses olmayan dosyalar atlandı', 'Files that are not audio were skipped'));
     var chain = Promise.resolve();
     ok.forEach(function (f) { chain = chain.then(function () { return addFile({ name: f.name, type: f.type, size: f.size, blob: f, added: Date.now() }); }); });
     chain.then(function () {
       if (ok.length) toast(ok.length + ' dosya eklendi');
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
       return refreshFiles();
-    }, function () { toast('Dosya kaydedilemedi (yer dolmuş olabilir)'); });
+    }, function () { toast(T('Dosya kaydedilemedi (yer dolmuş olabilir)', 'Could not save the file (storage may be full)')); });
   };
 
   // ilk seçim

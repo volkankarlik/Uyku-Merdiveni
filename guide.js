@@ -252,9 +252,9 @@
     var m = Math.floor(f);
     if (isNaN(f) || m < 4) return null;
     var def = NAPL[Math.min(18, m)], L = (n > 0 && n !== def.length && GEN[n]) ? GEN[n] : def, sum = L.reduce(function (a, b) { return a + b; }, 0);
-    var gap = Math.round((bed - wake - sum) / (L.length + 1) / 5) * 5, t = wake, rows = [{ k: 'Uyanış', a: wake }];
-    L.forEach(function (len, i) { var s = t + gap; rows.push({ k: (i + 1) + '. uyku', a: s, b: s + len }); t = s + len; });
-    rows.push({ k: 'Yatış', a: bed });
+    var gap = Math.round((bed - wake - sum) / (L.length + 1) / 5) * 5, t = wake, rows = [{ k: TT('Uyanış', 'Wake-up'), a: wake }];
+    L.forEach(function (len, i) { var s = t + gap; rows.push({ k: TT('{n}. uyku', 'Nap {n}', { n: i + 1 }), a: s, b: s + len }); t = s + len; });
+    rows.push({ k: TT('Yatış', 'Bedtime'), a: bed });
     var w = win(f);
     return { rows: rows, gap: gap, win: w, ok: gap >= w[0] - 10 && gap <= w[1] + 10, last: bed - t };
   }
@@ -270,6 +270,13 @@
     for (var i = 0; i < STAGES.length; i++) if (f < STAGES[i].max) return STAGES[i];
     return STAGES[STAGES.length - 1];
   }
+
+  var X = (window.I18N && window.I18N.lang === 'en' && window.UykuGuideEN) || null;
+  if (X) {
+    STAGES = X.STAGES; MOT = X.MOT; FADE = X.FADE; FADE_CARRY = X.FADE_CARRY; METHODS = X.METHODS;
+    SOURCES = X.SOURCES; NAPCOUNT = X.NAPCOUNT; WIN_SOURCES = X.WIN_SOURCES;
+  }
+  var TT = window.T || function (a) { return a; };
 
   window.UykuGuide = {
     stage: stage,
@@ -287,7 +294,7 @@
     },
     night: function (f) { return stage(f).night; },
     heavy: function (f) { return stage(f).heavy; },
-    trend: function (f) { return stage(f).trend + ' dönemlerinde bu beklenir.'; },
+    trend: function (f) { return TT(stage(f).trend + ' dönemlerinde bu beklenir.', 'This is expected during: ' + stage(f).trend.toLowerCase() + '.'); },
     ready: function (f) { return stage(f).ready; },
     motivation: function (ctx, day) {
       var list = MOT[ctx] || MOT.genel;

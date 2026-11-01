@@ -1,5 +1,6 @@
 import cfg from './config.js';
 
+const T = window.T || function (a) { return a; };
 const FB = '10.12.2';
 const KEY = 'uyku-merdiveni-aile';
 const box = document.getElementById('sync');
@@ -23,7 +24,7 @@ function toast(t) {
   setTimeout(function () { el.hidden = true; }, 2500);
 }
 
-function head(t) { return '<h2 style="margin-bottom:8px">Ortak kayıt</h2>' + t; }
+function head(t) { return '<h2 style="margin-bottom:8px">' + T('Ortak kayıt', 'Shared log') + '</h2>' + t; }
 
 function showLocal(msg) {
   box.innerHTML = head('<p class="sub" style="margin:0">' + msg + '</p>');
@@ -31,29 +32,29 @@ function showLocal(msg) {
 
 function showSetup() {
   box.innerHTML = head(
-    '<p class="sub" style="margin:0 0 12px">Siz ve eşiniz aynı kaydı görmek için aynı aile kodunu kullanır. Kod bir kez oluşturulur, diğer telefona yazılır.</p>' +
-    '<div class="row2"><button class="btn" id="sy-new" type="button">Yeni kod oluştur</button></div>' +
-    '<div class="field" style="margin:16px 0 0"><label for="sy-in">Eşimin verdiği kod</label>' +
+    '<p class="sub" style="margin:0 0 12px">' + T('Siz ve eşiniz aynı kaydı görmek için aynı aile kodunu kullanır. Kod bir kez oluşturulur, diğer telefona yazılır.', 'You and your partner use the same family code to see the same log. The code is created once and entered on the other phone.') + '</p>' +
+    '<div class="row2"><button class="btn" id="sy-new" type="button">' + T('Yeni kod oluştur', 'Create a new code') + '</button></div>' +
+    '<div class="field" style="margin:16px 0 0"><label for="sy-in">' + T('Eşimin verdiği kod', 'Code from my partner') + '</label>' +
     '<div class="row2" style="margin:0"><input id="sy-in" type="text" placeholder="abcd-efgh-jkmn" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-    '<button class="btn sec" id="sy-join" type="button">Bağlan</button></div></div>');
+    '<button class="btn sec" id="sy-join" type="button">' + T('Bağlan', 'Connect') + '</button></div></div>');
   document.getElementById('sy-new').onclick = function () { setCode(makeCode()); location.reload(); };
   document.getElementById('sy-join').onclick = function () {
     var v = clean(document.getElementById('sy-in').value);
-    if (v.length < 12) { toast('Kod en az 12 karakter olmalı'); return; }
+    if (v.length < 12) { toast(T('Kod en az 12 karakter olmalı', 'The code must be at least 12 characters')); return; }
     setCode(v); location.reload();
   };
 }
 
 function showConnected(code, state) {
-  var label = state === 'ok' ? '<span class="ok">Bağlı</span>' : '<span class="bad">' + esc(state) + '</span>';
+  var label = state === 'ok' ? '<span class="ok">' + T('Bağlı', 'Connected') + '</span>' : '<span class="bad">' + esc(state) + '</span>';
   box.innerHTML = head(
-    '<p class="state-line">' + label + '<span class="sub">' + (state === 'ok' ? 'Kayıtlar eşinizle ortak.' : '') + '</span></p>' +
+    '<p class="state-line">' + label + '<span class="sub">' + (state === 'ok' ? T('Kayıtlar eşinizle ortak.', 'The log is shared with your partner.') : '') + '</span></p>' +
     '<div class="code" id="sy-code">' + esc(code) + '</div>' +
-    '<p class="sub" style="margin:8px 0 0;font-size:13px">Bu kodu eşinizin telefonuna yazın. Kodu bilen herkes kayıtları görür, başkasıyla paylaşmayın.</p>' +
-    '<div class="row2"><button class="btn sec small" id="sy-copy" type="button">Kodu kopyala</button>' +
-    '<button class="btn sec small" id="sy-change" type="button">Kodu değiştir</button></div>');
+    '<p class="sub" style="margin:8px 0 0;font-size:13px">' + T('Bu kodu eşinizin telefonuna yazın. Kodu bilen herkes kayıtları görür, başkasıyla paylaşmayın.', 'Enter this code on your partner’s phone. Anyone who knows the code can see the log, so do not share it with anyone else.') + '</p>' +
+    '<div class="row2"><button class="btn sec small" id="sy-copy" type="button">' + T('Kodu kopyala', 'Copy code') + '</button>' +
+    '<button class="btn sec small" id="sy-change" type="button">' + T('Kodu değiştir', 'Change code') + '</button></div>');
   document.getElementById('sy-copy').onclick = function () {
-    var done = function () { toast('Kod kopyalandı'); };
+    var done = function () { toast(T('Kod kopyalandı', 'Code copied')); };
     try { navigator.clipboard.writeText(code).then(done, function () { selectCode(); }); } catch (e) { selectCode(); }
   };
   document.getElementById('sy-change').onclick = function () { clearCode(); location.reload(); };
@@ -62,13 +63,13 @@ function selectCode() {
   var el = document.getElementById('sy-code'); if (!el) return;
   var r = document.createRange(); r.selectNodeContents(el);
   var s = getSelection(); s.removeAllRanges(); s.addRange(r);
-  toast('Kodu seçili, kopyalayın');
+  toast(T('Kodu seçili, kopyalayın', 'The code is selected, copy it'));
 }
 
 (async function () {
   var configured = cfg && cfg.apiKey && cfg.projectId;
   if (!configured) {
-    showLocal('Kayıtlar yalnızca bu telefonda tutuluyor. Eşinizle ortak kayıt için Firebase bilgilerini <b>config.js</b> dosyasına girin (README.md).');
+    showLocal(T('Kayıtlar yalnızca bu telefonda tutuluyor. Eşinizle ortak kayıt için Firebase bilgilerini <b>config.js</b> dosyasına girin (README.md).', 'Entries are kept only on this phone. To share the log with your partner, enter the Firebase details in <b>config.js</b> (README.md).'));
     done(null); return;
   }
   var code = getCode();
@@ -103,17 +104,17 @@ function selectCode() {
               showConnected(code, 'ok');
               next({ docs: s.docs.map(function (d) { return { id: d.id, data: function () { return d.data(); } }; }), empty: s.empty });
             }, function (e) {
-              showConnected(code, e && e.code === 'permission-denied' ? 'İzin yok (Firestore kurallarını kontrol edin)' : 'Bağlanamadı');
+              showConnected(code, e && e.code === 'permission-denied' ? T('İzin yok (Firestore kurallarını kontrol edin)', 'No permission (check the Firestore rules)') : T('Bağlanamadı', 'Could not connect'));
               if (err) err(e);
             });
           } };
         } };
       }
     };
-    showConnected(code, 'Bağlanıyor');
+    showConnected(code, T('Bağlanıyor', 'Connecting'));
     done(col);
   } catch (e) {
-    showConnected(code, 'Bağlanamadı, kayıtlar bu telefonda');
+    showConnected(code, T('Bağlanamadı, kayıtlar bu telefonda', 'Could not connect, entries are on this phone'));
     done(null);
   }
 })();

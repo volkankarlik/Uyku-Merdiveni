@@ -1,4 +1,6 @@
 (function () {
+  var T = window.T || function (a) { return a; };
+  var IL = window.I18N || { clock: function (h, m) { return ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2); } };
   var C = window.Capacitor;
   var LN = C && C.Plugins && C.Plugins.LocalNotifications;
   var native = !!(C && C.isNativePlatform && C.isNativePlatform() && LN);
@@ -15,13 +17,13 @@
     el.textContent = t; el.hidden = false;
     clearTimeout(toast.h); toast.h = setTimeout(function () { el.hidden = true; }, 3000);
   }
-  function hhmm(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function hhmm(ms) { var d = new Date(ms); return IL.clock(d.getHours(), d.getMinutes()); }
 
   var last = null, lastKey = '', channelOK = false;
 
   function ensureChannel() {
     if (channelOK) return Promise.resolve();
-    return Promise.resolve(LN.createChannel({ id: 'uyku', name: 'Uyku hatırlatıcıları', description: 'Uyku vakti bildirimleri', importance: 4, visibility: 1, vibration: true }))
+    return Promise.resolve(LN.createChannel({ id: 'uyku', name: T('Uyku hatırlatıcıları', 'Sleep reminders'), description: T('Uyku vakti bildirimleri', 'Sleep time notifications'), importance: 4, visibility: 1, vibration: true }))
       .then(function () { channelOK = true; }, function () { channelOK = true; });
   }
   function ensurePermission() {
@@ -37,20 +39,20 @@
     if (!cfg.on || !nx) { cancelAll(); return; }
     var now = Date.now(), items = [];
     var t1 = nx.ws - cfg.before * 60000;
-    if (t1 > now) items.push({ id: 1, at: t1, title: nx.night ? 'Yatış vakti yaklaşıyor' : 'Uyku vakti yaklaşıyor',
-      body: 'Uyku penceresi ' + hhmm(nx.ws) + '’te açılıyor. Ortamı hazırlayın.' });
+    if (t1 > now) items.push({ id: 1, at: t1, title: nx.night ? T('Yatış vakti yaklaşıyor', 'Bedtime is coming up') : T('Uyku vakti yaklaşıyor', 'Nap time is coming up'),
+      body: T('Uyku penceresi {t}’te açılıyor. Ortamı hazırlayın.', 'The sleep window opens at {t}. Get the room ready.', { t: hhmm(nx.ws) }) });
     if (cfg.closing) {
       var t3 = nx.we - 15 * 60000;
-      if (t3 > now) items.push({ id: 3, at: t3, title: 'Uyku penceresi kapanıyor',
-        body: '15 dakika içinde kapanıyor (' + hhmm(nx.we) + '). Şimdi yatırmayı deneyin.' });
+      if (t3 > now) items.push({ id: 3, at: t3, title: T('Uyku penceresi kapanıyor', 'Sleep window is closing'),
+        body: T('15 dakika içinde kapanıyor ({t}). Şimdi yatırmayı deneyin.', 'It closes in 15 minutes ({t}). Try putting your baby down now.', { t: hhmm(nx.we) }) });
     }
-    var who = nx.who || 'Bebeğiniz';
-    if (cfg.closing && nx.we > now) items.push({ id: 5, at: nx.we, title: 'Uyku penceresi kapandı',
-      body: who + ' yorulmuş olabilir. Şimdi yatırmayı deneyin ❤️' });
+    var who = nx.who || T('Bebeğiniz', 'Your baby');
+    if (cfg.closing && nx.we > now) items.push({ id: 5, at: nx.we, title: T('Uyku penceresi kapandı', 'Sleep window has closed'),
+      body: T('{w} yorulmuş olabilir. Şimdi yatırmayı deneyin ❤️', '{w} may be overtired. Try putting them down now ❤️', { w: who }) });
     if (nx.night) {
       var t2 = nx.bed - cfg.bedBefore * 60000;
-      if (t2 > now) items.push({ id: 2, at: t2, title: 'Hedef yatışa ' + cfg.bedBefore + ' dk var',
-        body: 'Hedef yatış saati ' + hhmm(nx.bed) + '. Akşam rutinini başlatın.' });
+      if (t2 > now) items.push({ id: 2, at: t2, title: T('Hedef yatışa {m} dk var', '{m} min until target bedtime', { m: cfg.bedBefore }),
+        body: T('Hedef yatış saati {t}. Akşam rutinini başlatın.', 'Target bedtime is {t}. Start the evening routine.', { t: hhmm(nx.bed) }) });
     }
     var key = items.map(function (i) { return i.id + ':' + i.at; }).join('|');
     if (key === lastKey) return;
@@ -92,38 +94,38 @@
     var l = document.createElement('span'); l.className = 'lb'; l.textContent = title; f.appendChild(l);
     var c = document.createElement('div'); c.className = 'chips';
     opts.forEach(function (m) {
-      c.appendChild(chip(m + ' dk', cfg[key] === m, function () { cfg[key] = m; save(); lastKey = ''; render(); apply(last); }));
+      c.appendChild(chip(m + T(' dk', ' min'), cfg[key] === m, function () { cfg[key] = m; save(); lastKey = ''; render(); apply(last); }));
     });
     f.appendChild(c); return f;
   }
 
   function render() {
     box.hidden = false; box.textContent = '';
-    var h = document.createElement('h2'); h.style.marginBottom = '8px'; h.textContent = 'Hatırlatıcılar'; box.appendChild(h);
+    var h = document.createElement('h2'); h.style.marginBottom = '8px'; h.textContent = T('Hatırlatıcılar', 'Reminders'); box.appendChild(h);
     var lab = document.createElement('label'); lab.className = 'chk';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = cfg.on;
     cb.onchange = function () {
       if (cb.checked) {
         ensurePermission().then(function (ok) {
-          if (!ok) { cb.checked = false; cfg.on = false; save(); toast('Bildirim izni verilmedi. Telefon ayarlarından açın.'); return; }
-          cfg.on = true; save(); lastKey = ''; apply(last); toast('Hatırlatıcılar açıldı');
+          if (!ok) { cb.checked = false; cfg.on = false; save(); toast(T('Bildirim izni verilmedi. Telefon ayarlarından açın.', 'Notification permission was not granted. Turn it on in phone settings.')); return; }
+          cfg.on = true; save(); lastKey = ''; apply(last); toast(T('Hatırlatıcılar açıldı', 'Reminders turned on'));
         });
       } else { cfg.on = false; save(); cancelAll(); }
     };
-    lab.appendChild(cb); lab.appendChild(document.createTextNode(' Uyku vakti bildirimleri')); box.appendChild(lab);
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + T('Uyku vakti bildirimleri', 'Sleep time notifications'))); box.appendChild(lab);
     var p = document.createElement('p'); p.className = 'sub'; p.style.cssText = 'font-size:13px;margin:6px 0 0';
-    p.textContent = 'Son uyanış saatinden hesaplanır. Uyudu diye işaretleyince bekleyen bildirimler iptal olur.'; box.appendChild(p);
-    box.appendChild(row('Uyku penceresinden önce', [5, 10, 15], 'before'));
-    box.appendChild(row('Hedef yatıştan önce', [15, 30, 60], 'bedBefore'));
+    p.textContent = T('Son uyanış saatinden hesaplanır. Uyudu diye işaretleyince bekleyen bildirimler iptal olur.', 'Calculated from the last wake-up time. Pending notifications are cancelled when you mark your baby as asleep.'); box.appendChild(p);
+    box.appendChild(row(T('Uyku penceresinden önce', 'Before the sleep window'), [5, 10, 15], 'before'));
+    box.appendChild(row(T('Hedef yatıştan önce', 'Before target bedtime'), [15, 30, 60], 'bedBefore'));
     var a = document.createElement('div'); a.className = 'actions'; a.style.marginTop = '14px';
-    var t = document.createElement('button'); t.type = 'button'; t.className = 'btn sec small'; t.textContent = 'Deneme bildirimi (5 sn)';
+    var t = document.createElement('button'); t.type = 'button'; t.className = 'btn sec small'; t.textContent = T('Deneme bildirimi (5 sn)', 'Test notification (5 s)');
     t.onclick = function () {
       ensurePermission().then(function (ok) {
-        if (!ok) { toast('Bildirim izni verilmedi'); return; }
+        if (!ok) { toast(T('Bildirim izni verilmedi', 'Notification permission was not granted')); return; }
         return ensureChannel().then(function () {
-          return LN.schedule({ notifications: [{ id: 9, title: 'Uyku Merdiveni', body: 'Bildirimler çalışıyor.', channelId: 'uyku', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
-        }).then(function () { toast('5 saniye sonra bildirim gelecek. Ekranı kapatabilirsiniz.'); });
-      }).catch(function () { toast('Bildirim kurulamadı'); });
+          return LN.schedule({ notifications: [{ id: 9, title: T('Uyku Merdiveni', 'Sleep Ladder'), body: T('Bildirimler çalışıyor.', 'Notifications are working.'), channelId: 'uyku', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
+        }).then(function () { toast(T('5 saniye sonra bildirim gelecek. Ekranı kapatabilirsiniz.', 'A notification will arrive in 5 seconds. You can turn the screen off.')); });
+      }).catch(function () { toast(T('Bildirim kurulamadı', 'Could not set up the notification')); });
     };
     a.appendChild(t); box.appendChild(a);
   }

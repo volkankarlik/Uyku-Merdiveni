@@ -1,0 +1,622 @@
+/* Uyku Merdiveni / Sleep Ladder: ana uygulama. Metinler T(tr, en) ile iki dilde. */
+(function(){
+  var T=window.T,IL=window.I18N,EN=IL.lang==='en';
+  var LAD=[
+    {n:T('Desteksiz','No support'),d:T('Kendi başına daldı','Fell asleep on their own')},
+    {n:T('Emzik ve ses','Pacifier and voice'),d:T('Emzik, "eee eee", ninni','Pacifier, shushing, lullaby')},
+    {n:T('Beşikte dokunuş','Touch in the crib'),d:T('El, pat pat, pış pış','Hand, patting, shushing')},
+    {n:T('Beşikte kucaklama','Hold in the crib'),d:T('Kaldırmadan sarılma','Cuddling without lifting')},
+    {n:T('Kucakta','In arms'),d:T('Sallama, ayakta tutma, taşıyıcı','Rocking, walking, carrier')},
+    {n:T('Emzirerek','Feeding'),d:T('Emzirirken daldı','Fell asleep while feeding')}
+  ];
+  /* Kayıtlarda Türkçe ad saklanır (iki dil aynı kaydı okusun diye), ekranda çevrilir. */
+  var PLACES=['Beşik','Kucak','Puset / taşıyıcı','Yetişkin yatağı'];
+  var PLACE_EN=['Crib','In arms','Stroller / carrier','Adult bed'];
+  function placeName(p){var i=PLACES.indexOf(p);return i<0?p:T(PLACES[i],PLACE_EN[i])}
+  var PLACE_LABELS=PLACES.map(function(p){return placeName(p)});
+  var CRY=[T('Hiç','None'),T('Az','A little'),T('Orta','Moderate'),T('Çok','A lot')];
+  var LS='uyku-merdiveni-v1', LSS='uyku-merdiveni-ayar';
+  var records=[], dbCol=null, imported=false, pendingDel=null, sheet=null, toastTimer=null;
+  var settings={target:3,bed:'20:00',birth:'',fade:0,shift:0,wake:'07:00',naps:0,winMode:'age',fadeType:'touch',name:'',chkOn:true,chkMin:30,chkLead:5};
+  function $(id){return document.getElementById(id)}
+  try{var s=JSON.parse(localStorage.getItem(LSS)||'null'); if(s) settings=Object.assign(settings,s);}catch(e){}
+  try{records=JSON.parse(localStorage.getItem(LS)||'[]');}catch(e){records=[];}
+  function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(records));}catch(e){}}
+  function saveSettings(){try{localStorage.setItem(LSS,JSON.stringify(settings));}catch(e){}}
+
+  /* ---------- time helpers ---------- */
+  function pad(n){return (n<10?'0':'')+n}
+  function hhmm(ms){var d=new Date(ms);return IL.clock(d.getHours(),d.getMinutes())}
+  function dur(min){return IL.dur(min)}
+  function nplural(n,tr,one,many){return T(tr,n===1?one:many,{n:n})}
+  function dayKey(ms){var d=new Date(ms);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}
+  function parseBirth(v){var p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!p)return null;var d=new Date(+p[1],+p[2]-1,+p[3]);return isNaN(d.getTime())?null:d}
+  function age(now){
+    var b=parseBirth(settings.birth);
+    if(!b||b.getTime()>now.getTime())return {m:0,d:0,f:NaN,none:true};
+    var m=(now.getFullYear()-b.getFullYear())*12+now.getMonth()-b.getMonth(), d=now.getDate()-b.getDate();
+    if(d<0){m--;d+=new Date(now.getFullYear(),now.getMonth(),0).getDate();}
+    return {m:m,d:d,f:m+d/30};
+  }
+  function windowFor(f){return UykuGuide.win(f)}
+  function napsPerDay(f){return settings.naps>0?settings.naps:UykuGuide.autoNaps(f)}
+  function dayStart(now){var d=new Date(now);d.setHours(4,0,0,0);if(now.getTime()<d.getTime())d.setDate(d.getDate()-1);return d.getTime()}
+  function tsFromInput(v){
+    var p=(v||'00:00').split(':'),d=new Date();
+    d.setHours(+p[0]||0,+p[1]||0,0,0);
+    if(d.getTime()-Date.now()>3600e3)d.setDate(d.getDate()-1);
+    return d.getTime();
+  }
+  function isSleep(r){return r.kind==='nap'||r.kind==='night'}
+  /* Kayıtlardan bebeğin gerçek uyanık kalma süresini çıkarır: her gündüz uykusundan önceki uyanıklık. */
+  function personalWindow(f,now){
+    var base=windowFor(f),t=now.getTime(),ev=[],i,r;
+    for(i=0;i<records.length;i++){r=records[i];
+      if(isSleep(r)&&r.end)ev.push({t:r.end});
+      if(r.kind==='wake')ev.push({t:r.start});
+    }
+    ev.sort(function(a,b){return a.t-b.t});
+    var naps=records.filter(function(r){return r.kind==='nap'&&r.start<=t&&r.start>=t-14*86400000}).sort(function(a,b){return b.start-a.start});
+    var vals=[];
+    for(i=0;i<naps.length&&vals.length<10;i++){
+      var prev=0;for(var k=0;k<ev.length;k++){if(ev[k].t<=naps[i].start)prev=ev[k].t;else break;}
+      var d=prev?(naps[i].start-prev)/60000:0;
+      if(d>=30&&d<=360)vals.push(d);
+    }
+    if(vals.length<4)return {w:base,personal:false,n:vals.length};
+    vals.sort(function(a,b){return a-b});
+    var med=vals.length%2?vals[(vals.length-1)/2]:(vals[vals.length/2-1]+vals[vals.length/2])/2;
+    var half=(base[1]-base[0])/2;
+    var lo=Math.max(base[0]-45,Math.min(base[1]+45-2*half,med-half));
+    var wnd=[Math.round(lo/5)*5,Math.round((lo+2*half)/5)*5];
+    return {w:wnd,personal:true,n:vals.length,med:Math.round(med)};
+  }
+  function dsOf(ms){var d=new Date(ms);d.setHours(4,0,0,0);if(ms<d.getTime())d.setDate(d.getDate()-1);return d.getTime()}
+  function dayLabel(dk,now){var t=dayStart(now);if(dk===t)return T('Bugün','Today');if(dk===dsOf(t-12*3600e3))return T('Dün','Yesterday');return new Date(dk).toLocaleDateString(IL.loc,{weekday:'long',day:'numeric',month:'long'})}
+
+  /* ---------- storage ---------- */
+  function toast(t){
+    var el=$('toast');el.textContent=t;el.hidden=false;
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true},3200);
+  }
+  function addRec(r){
+    r.created=Date.now();
+    if(dbCol){
+      return dbCol.add(r).catch(function(){toast(T('Kaydedilemedi, tekrar deneyin','Could not save, try again'))});
+    }
+    r.id='l'+Date.now()+Math.random().toString(36).slice(2,6);
+    records.push(r);saveLocal();render();
+    return Promise.resolve();
+  }
+  function updRec(id,patch){
+    if(dbCol){return dbCol.doc(id).update(patch).catch(function(){toast(T('Güncellenemedi, tekrar deneyin','Could not update, try again'))});}
+    records.forEach(function(r){if(r.id===id)Object.assign(r,patch)});
+    saveLocal();render();return Promise.resolve();
+  }
+  function delRec(id){
+    if(dbCol){return dbCol.doc(id).delete().catch(function(){toast(T('Silinemedi, tekrar deneyin','Could not delete, try again'))});}
+    records=records.filter(function(r){return r.id!==id});
+    saveLocal();render();return Promise.resolve();
+  }
+
+  /* ---------- derived state ---------- */
+  function derive(now){
+    var t=now.getTime(),lastWake=0,ongoing=null,naps=0,ds=dayStart(now),i,r;
+    for(i=0;i<records.length;i++){
+      r=records[i];
+      if(isSleep(r)&&r.end)lastWake=Math.max(lastWake,r.end);
+      if(r.kind==='wake')lastWake=Math.max(lastWake,r.start);
+      if(r.kind==='nap'&&r.start>=ds)naps++;
+    }
+    for(i=0;i<records.length;i++){
+      r=records[i];
+      if(isSleep(r)&&!r.end&&r.start>=lastWake&&(!ongoing||r.start>ongoing.start))ongoing=r;
+    }
+    return {t:t,lastWake:lastWake,ongoing:ongoing,naps:naps,ds:ds};
+  }
+
+  function genitive(n){
+    n=(n||'').trim();
+    if(EN)return n?(/s$/i.test(n)?n+'’':n+'’s'):'your baby’s';
+    if(!n)return 'Bebeğinizin';
+    var low=n.toLocaleLowerCase('tr'),V='aeıioöuü',lv='',i;
+    for(i=low.length-1;i>=0;i--){if(V.indexOf(low[i])>=0){lv=low[i];break;}}
+    var ends=V.indexOf(low[low.length-1])>=0,suf={a:'ı','ı':'ı',e:'i',i:'i',o:'u',u:'u','ö':'ü','ü':'ü'}[lv]||'i';
+    return n+'’'+(ends?'n':'')+suf+'n';
+  }
+  function who(){return (settings.name||'').trim()||T('Bebeğiniz','Your baby')}
+  function clock(min){min=((Math.round(min)%1440)+1440)%1440;return IL.clock(Math.floor(min/60),min%60)}
+  function tmin(v){var p=(v||'').split(':');return (+p[0]||0)*60+(+p[1]||0)}
+  function sgn(n){return (n>0?'+':'−')+Math.abs(n)}
+
+  /* ---------- render ---------- */
+  function renderStatus(now){
+    var chk=null,st=derive(now),a=age(now),pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,w=own?[pw.w[0]+sh,pw.w[1]+sh]:[windowFor(a.f)[0]+sh,windowFor(a.f)[1]+sh],h='',t=now.getTime(),nx=null;
+    $('age').textContent=a.none?T('Bebeğinizin doğum tarihini girin','Enter your baby’s birth date'):
+      T('{m} ay {d} gün · uyanık kalma penceresi {a} – {b}','{m} mo {d} d · awake window {a} – {b}',{m:a.m,d:a.d,a:dur(w[0]),b:dur(w[1])})
+      +(own?T(' (bebeğinizin uykularına göre)',' (based on your baby’s naps)'):'')
+      +(sh?T(' ({s} dk ayarlı)',' ({s} min adjusted)',{s:sgn(sh)}):'');
+    var NOW=T('Şimdi','Now');
+    if(st.ongoing){
+      var o=st.ongoing,el=(t-o.start)/60000;
+      h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2>';
+      h+='<p class="big">'+T('Uyuyor','Asleep')+' · '+dur(el)+'</p>';
+      h+='<p class="sub">'+T('{k}, {t}’te daldı','{k}, fell asleep at {t}',{k:o.kind==='night'?T('Gece uykusu','Night sleep'):T('Gündüz uykusu','Nap'),t:hhmm(o.start)})+'</p>';
+      if(o.kind==='nap'&&el>120)h+='<p class="hint">'+T('Gündüz uykusu 2 saati geçti. Akşam yatışı için nazikçe uyandırabilirsiniz.','This nap is over 2 hours. You can gently wake your baby so bedtime is not pushed back.')+'</p>';
+      if(o.kind==='night')h+='<p class="sub next">'+UykuGuide.night(a.f)+'</p>';
+      if(o.kind==='nap'&&settings.chkOn){
+        var at=o.start+(settings.chkMin-settings.chkLead)*60000,tt=o.start+settings.chkMin*60000,g=genitive(settings.name);
+        if(t<at)h+='<p class="hint ck">'+T('{g} yanına gitme vaktine {d} var ({t}). Uykuyu bağlamasına yardım etmek için hazırlanın ❤️','Time to go to {g} side in {d} ({t}). Get ready to help them link sleep cycles ❤️',{g:g,d:dur((at-t)/60000),t:hhmm(at)})+'</p>';
+        else if(t<tt+10*60000)h+='<p class="hint ck">'+T('Şimdi {g} yanına git, uykuyu bağlamasına yardımcı ol ❤️','Go to {g} side now and help them link their sleep ❤️',{g:g})+'</p>';
+        chk={at:at,title:T('{g} yanına git ❤️','Go to {g} side ❤️',{g:g}),body:T('Uykuyu bağlamasına yardımcı ol. Uyanmaya yakın bir an.','Help them link their sleep. It is close to the usual waking time.')};
+      }
+      h+='<div class="actions"><button class="btn" data-act="wake">'+T('Uyandı','Woke up')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button></div></div>';
+    }else if(!st.lastWake){
+      h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2><p class="big">'+T('Son uyanış saatini girin','Enter the last wake-up time')+'</p>';
+      h+='<p class="sub">'+T('Sıradaki uyku penceresi bu saatten hesaplanır.','The next sleep window is calculated from this time.')+'</p>';
+      h+='<div class="actions"><button class="btn" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button><button class="btn sec" data-act="sleep">'+T('Uyudu','Fell asleep')+'</button></div></div>';
+    }else{
+      var e=(t-st.lastWake)/60000,min=w[0],max=w[1];
+      var ws=st.lastWake+min*60000,we=st.lastWake+max*60000;
+      var bedParts=settings.bed.split(':'),bd=new Date(now);bd.setHours(+bedParts[0]||20,+bedParts[1]||0,0,0);
+      var night=st.naps>=napsPerDay(a.f)||ws>=new Date(now).setHours(17,45,0,0);
+      nx={ws:ws,we:we,night:night,bed:bd.getTime(),n:st.naps+1,who:who()};
+      var cls,label;
+      if(e<min){cls='';label=T('Henüz erken, {d} sonra pencere açılıyor','Too early, the window opens in {d}',{d:dur(min-e)})}
+      else if(e<=max){cls='open';label=T('Uyku penceresi açık','Sleep window is open')}
+      else{cls='late';label=T('Pencere {d} önce kapandı, yorgunluk birikiyor olabilir','The window closed {d} ago, overtiredness may be building',{d:dur(e-max)})}
+      var scale=max+45,pos=Math.min(100,e/scale*100);
+      h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2>';
+      h+='<p class="big">'+T('Uyanık','Awake')+' · '+dur(e)+'</p>';
+      h+='<p class="sub">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+'</p>';
+      h+='<div class="bar" role="img" aria-label="'+T('Uyanıklık süresi ve uyku penceresi','Awake time and sleep window')+'"><div class="win" style="left:'+(min/scale*100)+'%;width:'+((max-min)/scale*100)+'%"></div><div class="mark" style="left:calc('+pos+'% - 2px)"></div></div>';
+      h+='<div class="bar-legend"><span>0</span><span>'+dur(min)+'–'+dur(max)+'</span><span>'+dur(scale)+'</span></div>';
+      h+='<span class="state '+cls+'">'+label+'</span>';
+      h+='<p class="next"><b>'+(night?T('Gece yatışı','Bedtime'):T('{n}. gündüz uykusu','Nap {n}',{n:st.naps+1}))+'</b> · '+T('pencere','window')+' '+hhmm(ws)+'–'+hhmm(we)+'</p>';
+      if(night){
+        h+='<p class="sub">'+T('Hedef yatışınız {t}.','Your target bedtime is {t}.',{t:IL.hm(settings.bed)})+(we<bd.getTime()?T(' Pencere bu saatten önce kapanıyor, aşırı yorulmaması için biraz erken yatırabilirsiniz.',' The window closes before that, so you can put your baby down a little early to avoid overtiredness.'):'')+'</p>';
+      }
+      h+='<div class="shiftrow"><span class="sub">'+T('Pencere','Window')+'</span><button type="button" class="chip" data-act="winmode" data-val="age" aria-pressed="'+(!own)+'">'+T('Aya göre','By month')+'</button><button type="button" class="chip" data-act="winmode" data-val="own" aria-pressed="'+own+'">'+T('Bebeğime göre','By my baby')+'</button></div><div class="shiftrow"><span class="sub">'+T('Bebeğimin uykusu','My baby gets sleepy')+'</span><button type="button" class="chip" data-act="shiftdown">'+T('Daha erken geliyor','Earlier')+'</button><button type="button" class="chip" data-act="shiftreset" aria-pressed="'+(!sh)+'">'+T('Aynı','Same')+'</button><button type="button" class="chip" data-act="shiftup">'+T('Daha geç geliyor','Later')+'</button></div>';
+      h+='<div class="actions"><button class="btn" data-act="sleep">'+T('Uyudu','Fell asleep')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button><button class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button></div></div>';
+    }
+    if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div></div>'+h;
+    var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';
+    $('status').innerHTML=h;
+    bt=document.getElementById('birth-top');if(bt&&keep)bt.value=keep;
+    try{if(window.sleepRemind)window.sleepRemind(nx);if(window.sleepCheck)window.sleepCheck(chk);}catch(e){}
+  }
+
+  function renderSteps(){
+    var tg=settings.target;
+    $('steps').innerHTML=UykuGuide.steps(age(new Date()).f,LAD[tg].n.toLowerCase());
+    var h='';
+    for(var i=0;i<LAD.length;i++){
+      h+='<li><button class="rung" data-rung="'+i+'" aria-pressed="'+(i===tg)+'"><span class="sw l'+i+'"></span><span><span class="nm">'+LAD[i].n+'</span><span class="ds">'+LAD[i].d+'</span></span><span class="tg">'+(i===tg?T('Hedef','Target'):'')+'</span></button></li>';
+    }
+    $('ladder').innerHTML=h;
+  }
+
+  function sleepsSorted(){
+    return records.filter(function(r){return isSleep(r)&&typeof r.support==='number'}).sort(function(a,b){return b.start-a.start});
+  }
+
+  function renderReady(){
+    var tg=settings.target,last=sleepsSorted().slice(0,6),h='',fa=age(new Date()).f;
+    if(UykuGuide.ready(fa)){h='<p>'+UykuGuide.ready(fa)+'</p>';}
+    else if(tg===0){h='<p>'+T('Hedefiniz desteksiz uyku. Kayıt tutmaya devam edin.','Your target is sleeping without support. Keep logging.')+'</p>';}
+    else if(last.length<4){h='<p>'+T('Birkaç uyku kaydedince hedefi azaltma zamanının gelip gelmediği burada görünür.','After a few logged sleeps, this shows whether it is time to lower your target.')+'</p>';}
+    else{
+      var ok=last.filter(function(r){return r.support<=tg}).length;
+      var heavy=last.filter(function(r){return r.cry===3}).length;
+      if(heavy>=3){
+        h='<p>'+T('Son {n} uykunun {h}’ünde ağlama yoğundu. ','Crying was heavy in {h} of the last {n} sleeps. ',{n:last.length,h:heavy})+UykuGuide.heavy(fa)+'</p>';
+      }else if(ok>=Math.ceil(last.length*2/3)){
+        h='<p>'+T('Son {n} uykunun {ok}’i hedef basamakta ya da altında bitti. Hedefi bir basamak azaltmaya hazırsınız: <b>{a}</b> yerine <b>{b}</b>.','In {ok} of the last {n} sleeps your baby fell asleep at the target step or below. You are ready to lower your target: <b>{b}</b> instead of <b>{a}</b>.',{n:last.length,ok:ok,a:LAD[tg].n,b:LAD[tg-1].n})+'</p><button class="btn small" data-act="lower">'+T('Hedefi azalt','Lower target')+'</button>';
+      }else{
+        h='<p>'+T('Son {n} uykunun {ok}’i hedef basamakta ya da altında bitti. Aynı basamakta devam edin, henüz erken.','In {ok} of the last {n} sleeps your baby fell asleep at the target step or below. Stay on the same step, it is still early.',{n:last.length,ok:ok})+'</p>';
+      }
+    }
+    var sl=last.filter(function(r){return typeof r.settle==='number'&&r.settle>0}).slice(0,6);
+    if(sl.length>=3){var avg=Math.round(sl.reduce(function(a,r){return a+r.settle},0)/sl.length);var half=Math.floor(sl.length/2),newer=sl.slice(0,half),older=sl.slice(half);var an=newer.reduce(function(a,r){return a+r.settle},0)/newer.length,ao=older.reduce(function(a,r){return a+r.settle},0)/older.length;
+      h+='<p class="sub" style="margin:8px 0 0">'+T('Son {n} uykuda ortalama {a} dk’da daldı','Over the last {n} sleeps your baby fell asleep in {a} min on average',{n:sl.length,a:avg})+(an<ao-3?T(', süre kısalıyor.',', and it is getting shorter.'):an>ao+3?T(', süre uzuyor.',', and it is getting longer.'):'.')+'</p>';}
+    $('ready').innerHTML=h;
+  }
+
+  function cryTxt(r){return r.cry!=null?' · '+T('ağlama','crying')+(EN?': ':' ')+CRY[r.cry].toLowerCase():''}
+  function recLine(r){
+    var lvl=typeof r.support==='number'?LAD[r.support]:null,mn=T(' dk',' min');
+    if(r.kind==='wake')return {t:hhmm(r.start)+' · '+T('Uyanıklık başladı','Awake time started'),m:T('Elle işlendi','Logged manually')};
+    if(r.kind==='nw'){
+      return {t:hhmm(r.start)+' · '+T('Ara uyanma','Brief waking'),m:(lvl?lvl.n:'')+cryTxt(r)+(r.settle?' · '+r.settle+mn:'')};
+    }
+    var end=r.end?hhmm(r.end)+' ('+dur((r.end-r.start)/60000)+')':T('devam ediyor','ongoing');
+    return {t:hhmm(r.start)+' – '+end,m:(r.kind==='night'?T('Gece','Night'):T('Gündüz','Day'))+(lvl?' · '+lvl.n:'')+(r.place?' · '+placeName(r.place):'')+cryTxt(r)+(r.settle?' · '+r.settle+mn:'')};
+  }
+
+  function renderToday(now){
+    var ds=dayStart(now),list=records.filter(function(r){return r.start>=ds-2*86400e3}).sort(function(a,b){return b.start-a.start});
+    if(!list.length){
+      $('today').innerHTML='<div class="empty">'+T('Henüz kayıt yok. “Uyudu” ile ilk uykuyu, “Ara uyanma” ile uyanıp tekrar daldığı anları ekleyin. Kayıtlar burada saat sırasıyla görünür.','No entries yet. Add the first sleep with “Fell asleep”, and the moments your baby wakes and settles again with “Brief waking”. Entries appear here in time order.')+'</div>';
+      return;
+    }
+    var h='',curDay=null;
+    list.forEach(function(r){
+      var l=recLine(r),sw=typeof r.support==='number'?'<span class="sw l'+r.support+'"></span>':'<span class="sw" style="background:transparent"></span>';
+      var dk=dsOf(r.start);if(dk!==curDay){if(curDay!==null)h+='</div>';curDay=dk;h+='<div class="day">'+dayLabel(dk,now)+'</div><div class="rows">';}
+      h+='<div class="row">'+sw+'<div class="t">'+l.t+'<span class="m">'+l.m+'</span></div><div class="ra"><button class="del" data-edit="'+r.id+'">'+T('Düzenle','Edit')+'</button><button class="del'+(pendingDel===r.id?' sure':'')+'" data-del="'+r.id+'">'+(pendingDel===r.id?T('Emin misiniz?','Sure?'):T('Sil','Delete'))+'</button></div></div>';
+    });
+    $('today').innerHTML=h+'</div>';
+  }
+
+  function renderWeek(now){
+    var days=[],i,d;
+    for(i=6;i>=0;i--){d=new Date(now);d.setDate(d.getDate()-i);d.setHours(12,0,0,0);days.push(d);}
+    var h='';
+    days.forEach(function(day){
+      var key=dayKey(day.getTime());
+      var dots='',nw=0,items=records.filter(function(r){
+        var ref=r.kind==='nw'?r.start-12*3600e3:r.start;
+        return dayKey(ref)===key&&r.kind!=='wake';
+      }).sort(function(a,b){return a.start-b.start});
+      items.forEach(function(r){
+        if(r.kind==='nw'){nw++;return;}
+        if(typeof r.support!=='number')return;
+        dots+='<span class="dot l'+r.support+(r.kind==='night'?' night':'')+'" title="'+hhmm(r.start)+' '+LAD[r.support].n+'"></span>';
+      });
+      var lb=day.toLocaleDateString(IL.loc,{weekday:'short',day:'numeric'});
+      h+='<div class="wd"><span class="dl">'+lb+'</span><div class="dots">'+(dots||'<span class="dl">'+T('kayıt yok','no entries')+'</span>')+'</div><span class="nw">'+(nw?nplural(nw,'{n} ara uyanma','{n} waking','{n} wakings'):'')+'</span></div>';
+    });
+    $('week').innerHTML=h;
+    var lg='';
+    for(i=0;i<LAD.length;i++)lg+='<span><span class="sw l'+i+'" style="width:12px;height:12px"></span>'+LAD[i].n+'</span>';
+    lg+='<span><span class="dot" style="width:12px;height:12px"></span>'+T('gündüz','day')+'</span><span><span class="dot night" style="width:12px;height:12px"></span>'+T('gece','night')+'</span>';
+    $('legend').innerHTML=lg;
+    var t=now.getTime(),wk=7*86400e3;
+    var thisW=sleepsSorted().filter(function(r){return r.start>t-wk}),prevW=sleepsSorted().filter(function(r){return r.start<=t-wk&&r.start>t-2*wk});
+    function avg(a){return a.reduce(function(s,r){return s+r.support},0)/a.length}
+    var tr='';
+    if(thisW.length>=3&&prevW.length>=3){
+      var a1=avg(thisW),a0=avg(prevW),df=a1-a0;
+      tr=T('Ortalama destek basamağı {a}, önceki hafta {b}. ','Average support step {a}, previous week {b}. ',{a:IL.num(a1),b:IL.num(a0)})+(df<-0.2?T('Aşağı iniyor, yön doğru.','It is going down, which is the right direction.'):df>0.2?T('Bu hafta biraz yükseldi. ','It went up a bit this week. ')+UykuGuide.trend(age(now).f):T('Yerinde duruyor.','Holding steady.'));
+    }else if(thisW.length>=1){
+      tr=T('Bu hafta {n} uyku kaydı var. Haftalık eğilim, iki hafta kayıt olunca görünür.','{n} sleeps logged this week. The weekly trend shows once there are two weeks of entries.',{n:thisW.length});
+    }
+    $('trend').textContent=tr;
+  }
+
+  function render(){
+    var now=new Date();
+    renderStatus(now);renderChk();renderSummary(now);renderStage(now);renderSample(now);renderMot(now);renderFade(now);renderSteps();renderReady();renderToday(now);renderWeek(now);renderIns(now);
+  }
+  /* ---------- dokunuşu kademeli azaltma ---------- */
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function FLT(t){return t==='carry'?UykuGuide.fadeCarry:UykuGuide.fade}
+  function FL(){return settings.fadeType==='carry'?UykuGuide.fadeCarry:UykuGuide.fade}
+  function fadeSuggestion(){
+    var st=settings.fade,ty=settings.fadeType||'touch',last=sleepsSorted().filter(function(r){return r.fade===st&&(r.fadeT||'touch')===ty}).slice(0,3);
+    if(last.length<3)return {txt:T('Bu aşamada henüz 3 uyku kaydı yok. Kaydederken “Dokunuş aşaması”nı işaretleyin, ilerleme önerisi burada çıkar.','There are not yet 3 sleeps logged at this stage. Mark the “Touch stage” when logging and a suggestion to move on will appear here.')};
+    var calm=last.filter(function(r){return r.cry<=1&&(!r.settle||r.settle<=25)}).length,heavy=last.filter(function(r){return r.cry===3}).length;
+    if(heavy>=2&&st>0)return {txt:T('Son 3 uykunun {h}’ünde ağlama yoğundu. Bir önceki aşamaya dönmek makul.','Crying was heavy in {h} of the last 3 sleeps. Going back one stage is reasonable.',{h:heavy}),act:'fadedown',btn:T('Bir önceki aşamaya dön','Go back one stage')};
+    if(calm>=3&&st<FL().length-1)return {txt:T('Son 3 uyku sakin geçti. Bir sonraki aşamayı deneyebilirsiniz.','The last 3 sleeps were calm. You can try the next stage.'),act:'fadeup',btn:T('Sonraki aşamaya geç','Move to the next stage')};
+    if(calm>=3)return {txt:T('Son 3 uyku sakin geçti, en hafif aşamadasınız. ','The last 3 sleeps were calm and you are at the lightest stage. ')+(ty==='carry'?T('Bundan sonra “Dokunuşu azalt” yöntemine geçebilirsiniz.','Next you can move to the “Reduce touch” method.'):T('Bundan sonra dokunmadan yanında durmayı deneyin.','Next, try staying beside your baby without touching.'))};
+    return {txt:T('Bu aşamada biraz daha kalın. Atak ve diş günlerinde aşamayı sabit tutmak normaldir.','Stay at this stage a bit longer. Holding the stage during growth spurts and teething days is normal.')};
+  }
+  function renderFade(now){
+    var el=$('fade'),a=age(now),TTL=T('Kademeli geçiş','Gradual change');
+    if(a.none){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Önce Ayarlar sekmesinden bebeğin doğum tarihini girin.','First enter your baby’s birth date in the Settings tab.')+'</p>';el.hidden=false;return;}
+    if(a.f<6){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Bu bölüm 6 ay ve sonrası için hazırlandı. Kaynaklar davranışsal yöntemleri genellikle 6 aydan sonra öneriyor.','This section is for 6 months and older. Sources generally recommend behavioral methods only after 6 months.')+'</p>';el.hidden=false;return;}
+    var F=FL(),carry=settings.fadeType==='carry',h='<h2 style="margin-bottom:6px">'+TTL+'</h2>';
+    h+='<div class="seg two"><button type="button" role="tab" data-act="fadetype" data-val="touch" aria-selected="'+(!carry)+'">'+T('Dokunuşu azalt','Reduce touch')+'</button><button type="button" role="tab" data-act="fadetype" data-val="carry" aria-selected="'+carry+'">'+T('Sallamayı azalt','Reduce rocking')+'</button></div>';
+    h+='<p class="sub" style="margin:0">'+(carry?T('Bacaklarınızın üzerinde sallayarak uyutuyorsanız sallamayı bir anda bırakmak yerine her aşamada biraz azaltırsınız.','If you rock your baby to sleep on your legs, you reduce the rocking a little at each stage instead of stopping all at once.'):T('Pat patı bir anda bırakmak yerine her aşamada biraz azaltırsınız.','Instead of stopping patting all at once, you reduce it a little at each stage.'))+T(' Aşamayı dokunarak seçin.',' Tap to choose a stage.')+'</p><div class="stg">';
+    F.forEach(function(f,i){h+='<button type="button" data-act="fadeset" data-val="'+i+'" aria-pressed="'+(i===settings.fade)+'"><span class="n">'+(i+1)+'</span><span><b>'+esc(f.t)+'</b>'+esc(f.d)+'</span></button>'});
+    h+='</div>';
+    var sg=fadeSuggestion();
+    h+='<div class="sug"><p style="margin:0">'+esc(sg.txt)+'</p>'+(sg.act?'<div class="actions" style="margin-top:8px"><button class="btn small" type="button" data-act="'+sg.act+'">'+sg.btn+'</button></div>':'')+'</div>';
+    h+='<div class="actions"><button class="btn" type="button" data-act="seans-ac">'+T('Uyutma seansını başlat','Start a settling session')+'</button></div>';
+    h+='<details><summary>'+T('Yöntemler ve kaynaklar','Methods and sources')+'</summary>';
+    UykuGuide.methods.forEach(function(m){
+      h+='<h3>'+esc(m.t)+'</h3><ol>';m.s.forEach(function(x){h+='<li>'+esc(x)+'</li>'});h+='</ol><p class="ev">'+esc(m.e)+'</p>';
+    });
+    h+='<h3>'+T('Kaynaklar','Sources')+'</h3><ul style="margin:0;padding-left:18px">';
+    UykuGuide.sources.forEach(function(x){h+='<li><a href="'+x.u+'" target="_blank" rel="noopener">'+esc(x.t)+'</a></li>'});
+    h+='</ul><p class="ev">'+T('Ebeveynin yatışmayı hiç azaltmadan sürekli yanında kalması iki derlemede daha geç yatış ve daha çok gece uyanmasıyla ilişkili bulunmuş. Bu yüzden aşamaları zamanla ilerletmek önemli. Bu bölüm genel bilgidir, doktor önerisinin yerine geçmez.','In two reviews, a parent staying beside the baby all the time without ever reducing support was linked to later sleep onset and more night waking. That is why moving through the stages over time matters. This section is general information and does not replace medical advice.')+'</p></details>';
+    el.innerHTML=h;el.hidden=false;
+  }
+  /* Seans yardımcısı: pat ve mola sürelerini sessizce gösterir */
+  var SE={on:false,stage:0,phase:'pat',until:0,t0:0,timer:null,lock:null};
+  function seansDraw(){
+    var f=FL()[SE.stage];
+    $('s-stage').textContent=T('Aşama {a}/{b}','Stage {a}/{b}',{a:SE.stage+1,b:FL().length})+' · '+f.t;
+    $('s-desc').textContent=f.d;
+    if(!f.cyc){$('s-word').textContent=f.w||(SE.stage===5?T('YAKINDA','NEARBY'):SE.stage===4?T('EL','HAND'):T('PAT','PAT'));$('s-count').textContent='';}
+    $('s-el').textContent=T('Geçen süre {m} dk','Elapsed {m} min',{m:Math.floor((Date.now()-SE.t0)/60000)});
+  }
+  function seansTick(){
+    if(!SE.on)return;
+    var f=FL()[SE.stage],now=Date.now();
+    $('s-el').textContent=T('Geçen süre {m} dk','Elapsed {m} min',{m:Math.floor((now-SE.t0)/60000)});
+    if(!f.cyc)return;
+    if(now>=SE.until){
+      SE.phase=SE.phase==='pat'?'dur':'pat';SE.until=now+f.cyc[SE.phase==='pat'?0:1]*1000;
+      try{if(navigator.vibrate)navigator.vibrate(30);}catch(e){}
+    }
+    $('s-word').textContent=SE.phase==='pat'?T('PAT','PAT'):T('DUR','PAUSE');
+    $('s-count').textContent=Math.max(0,Math.ceil((SE.until-now)/1000))+T(' sn',' s');
+  }
+  function seansSet(i){
+    SE.stage=Math.max(0,Math.min(FL().length-1,i));SE.phase='pat';
+    var f=FL()[SE.stage];SE.until=Date.now()+(f.cyc?f.cyc[0]*1000:0);seansDraw();seansTick();
+  }
+  function seansOpen(){
+    SE.on=true;SE.t0=Date.now();$('seans').hidden=false;seansSet(Math.min(settings.fade,FL().length-1));
+    clearInterval(SE.timer);SE.timer=setInterval(seansTick,250);
+    $('s-ka').textContent='';
+    try{UykuKeepAwake.on().then(function(r){$('s-ka').textContent=r==='none'?T('Ekran açık kalamayabilir. Telefonun ekran zaman aşımını uzatın.','The screen may turn off. Increase your phone’s screen timeout.'):T('Ekran açık kalıyor.','The screen is staying on.');});}catch(e){}
+  }
+  function seansClose(){
+    SE.on=false;clearInterval(SE.timer);$('seans').hidden=true;
+    try{UykuKeepAwake.off();}catch(e){}
+  }
+  function renderChk(){
+    var el=$('chk'),on=settings.chkOn,g=genitive(settings.name);
+    var h='<h2 style="margin-bottom:8px">'+T('Uyku bağlama hatırlatıcısı','Sleep-linking reminder')+'</h2>';
+    h+='<label class="chk2"><input type="checkbox" id="chk-on"'+(on?' checked':'')+'> '+T('Gündüz uykusunda bebeğin yanına gitmeyi hatırlat','Remind me to go to my baby during naps')+'</label>';
+    h+='<p class="sub" style="font-size:13px;margin:6px 0 0">'+T('Bebekler uyku döngüsünü bağlayamayınca genelde 20-40. dakikada uyanır. {g} uyandığı dakikadan biraz önce bildirim gelir.','Babies who cannot link sleep cycles often wake around minute 20-40. You get a notification a little before the minute {nm} usually wakes up.',{g:esc(g),nm:esc((settings.name||'').trim()||T('bebeğiniz','your baby'))})+'</p>';
+    h+='<div class="field" style="margin:14px 0 0"><span class="lb">'+T('Genelde kaçıncı dakikada uyanıyor','Usually wakes at minute')+'</span><div class="stepper"><button type="button" class="btn sec small" data-act="chkmin" data-val="-5" aria-label="'+T('5 dakika azalt','Decrease by 5 minutes')+'">−5</button><output>'+settings.chkMin+T(' dk',' min')+'</output><button type="button" class="btn sec small" data-act="chkmin" data-val="5" aria-label="'+T('5 dakika artır','Increase by 5 minutes')+'">+5</button></div></div>';
+    h+='<div class="field" style="margin:14px 0 0"><span class="lb">'+T('Kaç dakika önce haber verilsin','How many minutes before to notify')+'</span><div class="chips">';
+    [3,5,10].forEach(function(m){h+='<button type="button" class="chip" data-act="chklead" data-val="'+m+'" aria-pressed="'+(settings.chkLead===m)+'">'+m+T(' dk',' min')+'</button>'});
+    h+='</div></div><p class="sub" style="font-size:13px;margin:10px 0 0">'+T('Bildirim “{g} yanına git ❤️” şeklinde gelir. Bildirimler yalnızca Android uygulamasında çalışır. Web sürümünde Şimdi sekmesinde bir uyarı çıkar.','The notification reads “Go to {g} side ❤️”. Notifications only work in the Android app. In the web version, a notice appears in the Now tab.',{g:esc(g)})+'</p>';
+    el.innerHTML=h;
+  }
+  function renderLang(){
+    var el=$('langcard');if(!el)return;
+    var p=IL.pref(),h='<h2 style="margin-bottom:8px">'+T('Dil','Language')+'</h2><div class="chips">';
+    [['auto',T('Otomatik','Automatic')],['tr','Türkçe'],['en','English']].forEach(function(x){h+='<button type="button" class="chip" data-act="lang" data-val="'+x[0]+'" aria-pressed="'+(p===x[0])+'">'+x[1]+'</button>'});
+    el.innerHTML=h+'</div>';
+    var pv=$('priv');if(pv)pv.setAttribute('href',EN?'privacy.html':'gizlilik.html');
+  }
+  function renderSample(now){
+    var el=$('sample'),a=age(now);
+    if(a.none){el.hidden=true;return;}
+    var f=a.f,mo=Math.floor(f),wk=tmin(settings.wake||'07:00'),bd=tmin(settings.bed||'20:00');
+    var h='<details id="sample-d"'+(sampleOpen?' open':'')+'><summary class="sm-t">'+T('Örnek gün','Sample day')+'</summary>';
+    var an=UykuGuide.autoNaps(f),cn=napsPerDay(f),sm=UykuGuide.sample(f,wk,bd,cn);
+    if(!sm){h+='<p class="sub" style="margin:0">'+T('4 aydan küçük bebeklerde uyku saatleri çok değişir, saatlik bir düzen önermiyorum. Uyku işaretlerine ve uyanıklık süresine bakın.','Under 4 months sleep times vary a lot, so I do not suggest a clock-based schedule. Watch sleepy cues and awake time instead.')+'</p>';}
+    else{
+      h+='<div class="field" style="margin:8px 0 10px"><label for="wake-in">'+T('Sabah uyanış saati','Morning wake-up time')+'</label><input id="wake-in" type="time" value="'+(settings.wake||'07:00')+'"></div>';
+      h+='<div class="field" style="margin:0 0 10px"><span class="lb">'+T('Gündüz uyku sayısı','Naps per day')+'</span><div class="chips">';
+      h+='<button type="button" class="chip" data-act="napsset" data-val="0" aria-pressed="'+(!settings.naps)+'">'+T('Otomatik ({n})','Auto ({n})',{n:an})+'</button>';
+      [1,2,3,4].forEach(function(k){h+='<button type="button" class="chip" data-act="napsset" data-val="'+k+'" aria-pressed="'+(settings.naps===k)+'">'+k+'</button>'});
+      h+='</div></div>';
+      h+='<div class="smp">';
+      sm.rows.forEach(function(r){h+='<div class="sr"><span class="sk">'+r.k+'</span><span class="sv">'+clock(r.a)+(r.b!=null?' – '+clock(r.b):'')+'</span></div>';});
+      h+='</div><p class="ev" style="margin:10px 0 0">'+T('Uyanıklık aralıkları yaklaşık {g}. Bu ay için aralık {a}–{b}. Yatış saati olarak ayarlardaki hedef yatışınız ({t}) kullanıldı.','Awake gaps are about {g}. The range for this month is {a}–{b}. Your target bedtime from Settings ({t}) was used as bedtime.',{g:dur(sm.gap),a:dur(sm.win[0]),b:dur(sm.win[1]),t:IL.hm(settings.bed||'20:00')})+(sm.ok?'':T(' Aralıklar bu ayın aralığının dışında kalıyor, yatışı ya da uyku sayısını bebeğinize göre ayarlayın.',' The gaps fall outside this month’s range, so adjust bedtime or the number of naps for your baby.'))+'</p>';
+    }
+    h+='<details class="inner"><summary>'+T('Ay ay uyanıklık süreleri','Awake times by month')+'</summary><div class="wtab">';
+    UykuGuide.winTable().forEach(function(r){h+='<div class="wr'+(r.m===Math.min(18,mo)?' now':'')+'"><span>'+T(r.m+(r.m===18?'+':'')+'. ay','Month '+r.m+(r.m===18?'+':''))+'</span><span>'+dur(r.w[0])+'–'+dur(r.w[1])+'</span><span>'+T('{n} uyku','{n} naps',{n:r.n})+'</span></div>';});
+    h+='</div><p class="ev">'+T('Aralıklar bir saat genişliğinde, sitelerin ortak aralığına göre ayarlandı. Kaynaklar birbirinden farklı; bunlar ticari uyku danışmanlığı sitelerinin rehberleri, klinik bir standart değil. Bebeğiniz erken ya da geç uykulanıyorsa Şimdi sekmesindeki “Daha erken geliyor / Daha geç geliyor” düğmeleriyle pencereyi kaydırın.','Ranges are one hour wide, set from the common range of the sources. Sources differ from each other; these are guides from commercial sleep consulting sites, not a clinical standard. If your baby gets sleepy earlier or later, shift the window with the “Earlier / Later” buttons in the Now tab.')+'</p><ul class="srcs">';
+    UykuGuide.winSources.forEach(function(x){h+='<li><a href="'+x.u+'" target="_blank" rel="noopener">'+esc(x.t)+'</a></li>';});
+    h+='</ul></details></details>';
+    el.innerHTML=h;el.hidden=false;
+    var dd=$('sample-d');if(dd)dd.addEventListener('toggle',function(){sampleOpen=dd.open});
+  }
+  var sampleOpen=true;
+  function renderSummary(now){
+    var el=$('sum'),t=now.getTime(),ds=dayStart(now),i,r;
+    var recent=records.filter(function(x){return x.start>=t-24*3600e3&&x.start<=t});
+    if(!recent.length){el.hidden=true;return;}
+    var napN=0,napMin=0,night=null;
+    for(i=0;i<records.length;i++){r=records[i];
+      if(r.kind==='nap'&&r.start>=ds&&r.start<=t){napN++;napMin+=((r.end||t)-r.start)/60000;}
+      if(r.kind==='night'&&r.start<=t&&r.start>=ds-16*3600e3&&(!night||r.start>night.start))night=r;
+    }
+    var nw=0,nightMin=0;
+    if(night){nightMin=((night.end||t)-night.start)/60000;
+      records.forEach(function(x){if(x.kind==='nw'&&x.start>=night.start&&x.start<=(night.end||t))nw++;});}
+    var sl=recent.filter(function(x){return isSleep(x)&&typeof x.support==='number'}),sup='—',sd=T('Kayıt yok','No entries');
+    if(sl.length){var av=sl.reduce(function(a,x){return a+x.support},0)/sl.length;sup=LAD[Math.round(av)].n;}
+    var hv=recent.filter(function(x){return x.cry===3}).length;if(sl.length)sd=hv?T('{n} kayıtta yoğun ağlama','Heavy crying in {n} entries',{n:hv}):T('Ağlama yoğun değil','Crying not heavy');
+    var h='<div class="tl"><div class="k">'+T('Gündüz uykusu','Naps')+'</div><div class="v">'+(napN?nplural(napN,'{n} uyku','{n} nap','{n} naps'):'—')+'</div><div class="d">'+(napN?dur(napMin):T('Bugün kayıt yok','No entries today'))+'</div></div>';
+    h+='<div class="tl"><div class="k">'+T('Gece','Night')+'</div><div class="v">'+(night?dur(nightMin):'—')+'</div><div class="d">'+(night?(nw?nplural(nw,'{n} uyanma','{n} waking','{n} wakings'):T('Uyanma kaydı yok','No wakings logged')):T('Kayıt yok','No entries'))+'</div></div>';
+    h+='<div class="tl"><div class="k">'+T('Destek (24 sa)','Support (24 h)')+'</div><div class="v" style="font-size:15px">'+sup+'</div><div class="d">'+sd+'</div></div>';
+    el.innerHTML=h;el.hidden=false;
+  }
+  function renderStage(now){
+    var a=age(now),el=$('stage');
+    if(a.none){el.innerHTML='<h2>'+T('Bu ay','This month')+'</h2><p class="sub" style="margin:0">'+T('Önce Ayarlar sekmesinden bebeğin doğum tarihini girin.','First enter your baby’s birth date in the Settings tab.')+'</p>';el.hidden=false;return;}
+    var g=UykuGuide.stage(a.f),h='<h2>'+g.title+'</h2><p class="nap">'+g.nap+'</p><ul>';
+    g.points.forEach(function(t){h+='<li>'+t+'</li>'});
+    el.innerHTML=h+'</ul>';el.hidden=false;
+  }
+  function renderMot(now){
+    var el=$('mot'),a=age(now);
+    if(a.none){el.hidden=true;return;}
+    var t=now.getTime(),ctx='genel',last=sleepsSorted().slice(0,6);
+    var recent=records.filter(function(r){return r.start>=t-24*3600e3&&r.start<=t});
+    var cry3=recent.filter(function(r){return r.cry===3}).length;
+    var nightNw=recent.some(function(r){return r.kind==='nw'&&r.start>=t-10*3600e3});
+    var better=false;
+    if(last.length>=4){
+      var h2=Math.floor(last.length/2),nw=last.slice(0,h2),od=last.slice(h2);
+      var av=function(l,k){return l.reduce(function(x,r){return x+(typeof r[k]==='number'?r[k]:0)},0)/l.length};
+      better=av(nw,'support')<av(od,'support')-0.2||(av(nw,'settle')>0&&av(nw,'settle')<av(od,'settle')-3);
+    }
+    if(cry3>=1)ctx='zor';else if(better)ctx='iyi';else if(nightNw)ctx='gece';
+    var day=Math.floor((t-new Date(2026,0,1).getTime())/86400000);
+    el.innerHTML='<p>'+UykuGuide.motivation(ctx,day)+'</p>';el.hidden=false;
+  }
+
+  /* ---------- analiz sekmesi ---------- */
+  function applyChk(min){
+    settings.chkMin=Math.max(10,Math.min(90,Math.round(min)));
+    if(settings.chkMin-settings.chkLead<5)settings.chkLead=Math.max(3,Math.min(settings.chkLead,settings.chkMin-5));
+    saveSettings();renderChk();renderStatus(new Date());
+  }
+  function renderIns(now){
+    var el=$('ins');if(!el||!window.UykuInsights)return;
+    try{window.UykuInsights.render(el,{records:records,settings:settings,LAD:LAD,age:age(now),now:now,dsOf:dsOf,dayStart:dayStart,windowFor:windowFor,personalWindow:personalWindow,applyChk:applyChk,who:who,genitive:genitive,toast:toast,placeName:placeName,hhmm:hhmm});}catch(e){try{console.error(e)}catch(_){}}
+  }
+
+  /* ---------- sheet ---------- */
+  function chipsHtml(field,labels,sel){
+    var h='<div class="chips" data-field="'+field+'">';
+    labels.forEach(function(l,i){h+='<button type="button" class="chip" data-val="'+i+'" aria-pressed="'+(i===sel)+'">'+l+'</button>'});
+    return h+'</div>';
+  }
+  function openSheet(mode,preset){
+    var hr=new Date().getHours();
+    sheet={mode:mode,kind:(hr>=18||hr<5)?1:0,support:settings.target,place:0,cry:1,settle:15,fade:0,fadeT:settings.fadeType||'touch',time:(function(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())})()};
+    if(preset)Object.assign(sheet,preset);
+    drawSheet();
+  }
+  function drawSheet(){
+    var ed=sheet.mode==='edit',m=ed?({nap:'sleep',night:'sleep',nw:'nw',wake:'marker'}[sheet.rkind]):sheet.mode,h='<div class="panel" role="dialog" aria-modal="true">';
+    var title=ed?T('Kaydı düzenle','Edit entry'):{sleep:T('Uykuya daldı','Fell asleep'),wake:T('Uyandı','Woke up'),nw:T('Ara uyanma','Brief waking'),marker:T('Uyanıklık başladı','Awake time started')}[m];
+    h+='<h3>'+title+'</h3>';
+    if(ed)h+='<div class="field"><label for="f-date">'+T('Gün','Day')+'</label><input id="f-date" type="date" value="'+sheet.date+'"></div>';
+    h+='<div class="field"><label for="f-time">'+(ed&&m==='sleep'?T('Uykuya dalış saati','Fell asleep at'):T('Saat','Time'))+'</label><input id="f-time" type="time" value="'+sheet.time+'"></div>';
+    if(ed&&m==='sleep'&&sheet.hasEnd)h+='<div class="field"><label for="f-end">'+T('Uyanış saati','Woke up at')+'</label><input id="f-end" type="time" value="'+sheet.endTime+'"></div>';
+    if(m==='sleep')h+='<div class="field"><span class="lb">'+T('Uyku türü','Sleep type')+'</span>'+chipsHtml('kind',[T('Gündüz','Day'),T('Gece','Night')],sheet.kind)+'</div>';
+    if(m==='sleep'||m==='nw'){
+      h+='<div class="field"><span class="lb">'+T('Hangi destekle daldı','Support used to fall asleep')+'</span>'+chipsHtml('support',LAD.map(function(x){return x.n}),sheet.support)+'</div>';
+      h+='<div class="field"><span class="lb">'+((sheet.fadeT==='carry')?T('Sallama aşaması (varsa)','Rocking stage (if any)'):T('Dokunuş aşaması (varsa)','Touch stage (if any)'))+'</span>'+chipsHtml('fade',[T('Yok','None')].concat(FLT(sheet.fadeT).map(function(x,i){return String(i+1)})),sheet.fade||0)+'</div>';
+    }
+    if(m==='sleep')h+='<div class="field"><span class="lb">'+T('Nerede daldı','Where did they fall asleep')+'</span>'+chipsHtml('place',PLACE_LABELS,sheet.place)+'</div>';
+    if(m==='sleep'||m==='nw'){
+      h+='<div class="field"><span class="lb">'+T('Ağlama','Crying')+'</span>'+chipsHtml('cry',CRY,sheet.cry)+'</div>';
+      h+='<div class="field"><span class="lb">'+T('Uykuya dalmaları kaç dakika sürdü','How many minutes it took to fall asleep')+'</span><div class="stepper"><button type="button" class="btn sec small" data-step="-5" aria-label="'+T('5 dakika azalt','Decrease by 5 minutes')+'">−5</button><output id="f-settle">'+sheet.settle+T(' dk',' min')+'</output><button type="button" class="btn sec small" data-step="5" aria-label="'+T('5 dakika artır','Increase by 5 minutes')+'">+5</button></div></div>';
+    }
+    h+='<div class="actions"><button class="btn" data-act="save">'+T('Kaydet','Save')+'</button><button class="btn sec" data-act="cancel">'+T('Vazgeç','Cancel')+'</button></div></div>';
+    $('sheet').innerHTML=h;$('sheet').hidden=false;
+  }
+  function atTime(dateStr,timeStr){var d=(dateStr||'').split('-'),t=(timeStr||'00:00').split(':');return new Date(+d[0],+d[1]-1,+d[2],+t[0]||0,+t[1]||0,0,0).getTime()}
+  function openEdit(id){
+    var r=null;records.forEach(function(x){if(x.id===id)r=x});if(!r)return;
+    var d=new Date(r.start),ds=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),pi=PLACES.indexOf(r.place);
+    function t24(ms){var q=new Date(ms);return pad(q.getHours())+':'+pad(q.getMinutes())}
+    sheet={mode:'edit',id:id,rkind:r.kind,kind:r.kind==='night'?1:0,support:typeof r.support==='number'?r.support:settings.target,place:pi<0?0:pi,cry:r.cry!=null?r.cry:1,settle:r.settle||0,fade:typeof r.fade==='number'?r.fade+1:0,fadeT:r.fadeT||'touch',date:ds,time:t24(r.start),endTime:r.end?t24(r.end):'',hasEnd:!!r.end};
+    drawSheet();
+  }
+  function saveEdit(){
+    var s=sheet,patch={},start=atTime(s.date,s.time);
+    if(isNaN(start)){toast(T('Gün ve saati kontrol edin','Check the day and time'));return;}
+    patch.start=start;
+    if(s.rkind==='nap'||s.rkind==='night'){
+      patch.kind=s.kind?'night':'nap';patch.support=s.support;patch.place=PLACES[s.place];patch.cry=s.cry;patch.settle=s.settle;patch.fade=s.fade>0?s.fade-1:null;patch.fadeT=s.fade>0?s.fadeT:null;
+      if(s.hasEnd){var end=atTime(s.date,s.endTime);if(isNaN(end)){toast(T('Uyanış saatini kontrol edin','Check the wake-up time'));return;}if(end<=start)end+=86400e3;patch.end=end;}
+    }else if(s.rkind==='nw'){patch.support=s.support;patch.cry=s.cry;patch.settle=s.settle;patch.fade=s.fade>0?s.fade-1:null;patch.fadeT=s.fade>0?s.fadeT:null;}
+    var id=s.id;closeSheet();updRec(id,patch);toast(T('Kayıt güncellendi','Entry updated'));
+  }
+  function closeSheet(){sheet=null;$('sheet').hidden=true;$('sheet').innerHTML='';}
+  function saveSheet(){
+    var m=sheet.mode,st=derive(new Date()),ts;
+    if(m==='edit'){saveEdit();return;}
+    ts=tsFromInput(sheet.time);
+    if(m==='sleep'){
+      addRec({kind:sheet.kind?'night':'nap',start:ts,end:null,support:sheet.support,place:PLACES[sheet.place],cry:sheet.cry,settle:sheet.settle,fade:sheet.fade>0?sheet.fade-1:null,fadeT:sheet.fade>0?sheet.fadeT:null});
+    }else if(m==='wake'){
+      if(!st.ongoing){closeSheet();return;}
+      if(ts<=st.ongoing.start){toast(T('Uyanış saati uykunun başlangıcından önce olamaz','Wake-up time cannot be before the start of sleep'));return;}
+      updRec(st.ongoing.id,{end:ts});
+    }else if(m==='nw'){
+      addRec({kind:'nw',start:ts,support:sheet.support,cry:sheet.cry,settle:sheet.settle,fade:sheet.fade>0?sheet.fade-1:null,fadeT:sheet.fade>0?sheet.fadeT:null});
+    }else if(m==='marker'){
+      addRec({kind:'wake',start:ts});
+    }
+    closeSheet();
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest('button');if(!b)return;
+    var act=b.getAttribute('data-act');
+    if(act==='lang'){IL.setPref(b.getAttribute('data-val'));return;}
+    if(act==='sleep'||act==='wake'||act==='nw'||act==='marker'){pendingDel=null;openSheet(act);return;}
+    if(act==='savebirth'){var bv=($('birth-top')||{}).value;if(!parseBirth(bv)||parseBirth(bv).getTime()>Date.now()){toast(T('Geçerli bir doğum tarihi seçin','Choose a valid birth date'));return;}settings.birth=bv;saveSettings();$('birth').value=bv;render();return;}
+    if(act==='shiftdown'||act==='shiftup'||act==='shiftreset'){settings.shift=act==='shiftreset'?0:Math.max(-60,Math.min(60,(settings.shift||0)+(act==='shiftdown'?-15:15)));saveSettings();renderStatus(new Date());toast(settings.shift?T('Pencere {s} dk kaydırıldı','Window shifted {s} min',{s:sgn(settings.shift)}):T('Pencere normale döndü','Window back to normal'));return;}
+    if(act==='winmode'){settings.winMode=b.getAttribute('data-val');saveSettings();var pw2=personalWindow(age(new Date()).f,new Date());renderStatus(new Date());toast(settings.winMode==='own'&&!pw2.personal?T('Yeterli kayıt yok (en az 4 gündüz uykusu), şimdilik aya göre','Not enough entries (at least 4 naps), using the month-based window for now'):(settings.winMode==='own'?T('Bebeğinizin uykularına göre','Based on your baby’s naps'):T('Aya göre','By month')));return;}
+    if(act==='chkmin'){settings.chkMin=Math.max(10,Math.min(90,settings.chkMin+(+b.getAttribute('data-val'))));if(settings.chkMin-settings.chkLead<5)settings.chkLead=Math.max(3,Math.min(settings.chkLead,settings.chkMin-5));saveSettings();renderChk();renderStatus(new Date());return;}
+    if(act==='chklead'){settings.chkLead=+b.getAttribute('data-val');saveSettings();renderChk();renderStatus(new Date());return;}
+    if(act==='napsset'){settings.naps=+b.getAttribute('data-val');saveSettings();render();return;}
+    if(act==='fadetype'){settings.fadeType=b.getAttribute('data-val');settings.fade=Math.min(settings.fade,FL().length-1);saveSettings();renderFade(new Date());return;}
+    if(act==='fadeset'){settings.fade=+b.getAttribute('data-val');saveSettings();renderFade(new Date());return;}
+    if(act==='fadeup'){settings.fade=Math.min(FL().length-1,settings.fade+1);saveSettings();renderFade(new Date());toast(T('Aşama {n}','Stage {n}',{n:settings.fade+1}));return;}
+    if(act==='fadedown'){settings.fade=Math.max(0,settings.fade-1);saveSettings();renderFade(new Date());toast(T('Aşama {n}','Stage {n}',{n:settings.fade+1}));return;}
+    if(act==='seans-ac'){seansOpen();return;}
+    if(act==='seans-kapat'){seansClose();return;}
+    if(act==='seans-geri'){seansSet(SE.stage-1);return;}
+    if(act==='seans-ileri'){seansSet(SE.stage+1);return;}
+    if(act==='seans-uyudu'){var fs=SE.stage;seansClose();openSheet('sleep',{support:settings.fadeType==='carry'?4:2,fade:fs+1,fadeT:settings.fadeType||'touch'});return;}
+    if(act==='cancel'){closeSheet();return;}
+    if(act==='save'){saveSheet();return;}
+    if(act==='lower'){settings.target=Math.max(0,settings.target-1);saveSettings();render();return;}
+    var rung=b.getAttribute('data-rung');
+    if(rung!==null){settings.target=+rung;saveSettings();render();return;}
+    var edId=b.getAttribute('data-edit');
+    if(edId){pendingDel=null;openEdit(edId);return;}
+    var del=b.getAttribute('data-del');
+    if(del){
+      if(pendingDel===del){pendingDel=null;delRec(del);}else{pendingDel=del;renderToday(new Date());}
+      return;
+    }
+    if(sheet){
+      var step=b.getAttribute('data-step');
+      if(step){sheet.settle=Math.max(0,Math.min(180,sheet.settle+(+step)));$('f-settle').textContent=sheet.settle+T(' dk',' min');return;}
+      var wrap=b.closest('.chips');
+      if(wrap){
+        var f=wrap.getAttribute('data-field');sheet[f]=+b.getAttribute('data-val');
+        Array.prototype.forEach.call(wrap.children,function(c){c.setAttribute('aria-pressed',String(c===b))});
+      }
+    }
+  });
+  $('sheet').addEventListener('click',function(ev){if(ev.target===$('sheet'))closeSheet();});
+  document.addEventListener('input',function(ev){
+    if(ev.target.id==='f-time'&&sheet)sheet.time=ev.target.value;
+    if(ev.target.id==='f-end'&&sheet)sheet.endTime=ev.target.value;
+    if(ev.target.id==='f-date'&&sheet)sheet.date=ev.target.value;
+    if(ev.target.id==='birth'){var nb=ev.target.value;if(parseBirth(nb)&&parseBirth(nb).getTime()<=Date.now()){settings.birth=nb;saveSettings();render();}else if(nb){toast(T('Geçerli bir doğum tarihi seçin','Choose a valid birth date'));}return;}
+    if(ev.target.id==='bname'){settings.name=(ev.target.value||'').trim();saveSettings();renderChk();renderStatus(new Date());return;}
+    if(ev.target.id==='chk-on'){settings.chkOn=ev.target.checked;saveSettings();renderStatus(new Date());return;}
+    if(ev.target.id==='wake-in'){settings.wake=ev.target.value||'07:00';saveSettings();renderSample(new Date());return;}
+    if(ev.target.id==='bed'){settings.bed=ev.target.value||'20:00';saveSettings();renderStatus(new Date());renderSample(new Date());}
+  });
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&sheet)closeSheet();});
+
+  $('imp-btn').addEventListener('click',function(){
+    var raw=$('imp-box').value.trim(),list;
+    if(!raw){toast(T('Önce kopyaladığınız metni yapıştırın','Paste the copied text first'));return;}
+    try{list=JSON.parse(raw);}catch(e){toast(T('Metin okunamadı, eksiksiz kopyalayın','Could not read the text, copy it completely'));return;}
+    if(!Array.isArray(list)){toast(T('Metin okunamadı, eksiksiz kopyalayın','Could not read the text, copy it completely'));return;}
+    var have={};records.forEach(function(r){have[r.kind+'|'+r.start]=1});
+    var add=list.filter(function(r){return r&&typeof r.kind==='string'&&typeof r.start==='number'&&!have[r.kind+'|'+r.start]});
+    add.forEach(function(r){var c=Object.assign({},r);delete c.id;addRec(c)});
+    $('imp-box').value='';
+    toast(T('{n} kayıt eklendi','{n} entries added',{n:add.length})+(list.length-add.length?T(', {m} tanesi zaten vardı',', {m} already existed',{m:list.length-add.length}):''));
+  });
+  $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('bname').value=settings.name||'';
+  renderLang();
+  render();
+  setInterval(function(){if(!sheet){var n=new Date();renderStatus(n);renderSummary(n);}},30000);
+
+  /* ---------- shared storage (Firebase, started by firebase-sync.js) ---------- */
+  function startShared(col){
+    col.orderBy('start','desc').limit(400).onSnapshot(function(snap){
+      dbCol=col;
+      records=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
+      if(snap.empty&&!imported){
+        imported=true;
+        var loc=[];try{loc=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){}
+        if(loc.length){
+          loc.forEach(function(r){var c2=Object.assign({},r);delete c2.id;col.add(c2).catch(function(){})});
+          try{localStorage.removeItem(LS)}catch(e){}
+        }
+      }
+      render();
+    },function(){dbCol=null;try{records=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){records=[]}render();});
+  }
+  var syncTries=0;
+  (function waitSync(){
+    if(window.sleepSync){window.sleepSync.ready.then(function(col){if(col)startShared(col)});}
+    else if(syncTries++<100)setTimeout(waitSync,100);
+  })();
+})();
