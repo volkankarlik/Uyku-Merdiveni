@@ -222,19 +222,19 @@
     $('ready').innerHTML=h;
   }
 
-  function cryTxt(r){return r.cry!=null?' · '+T('ağlama','crying')+(EN?': ':' ')+CRY[r.cry].toLowerCase():''}
+  function cryTxt(r){return (r.cry!=null&&CRY[r.cry])?' · '+T('ağlama','crying')+(EN?': ':' ')+CRY[r.cry].toLowerCase():''}
   function recLine(r){
-    var lvl=typeof r.support==='number'?LAD[r.support]:null,mn=T(' dk',' min');
+    var lvl=typeof r.support==='number'&&LAD[r.support]?LAD[r.support]:null,mn=T(' dk',' min');
     if(r.kind==='wake')return {t:hhmm(r.start)+' · '+T('Uyanıklık başladı','Awake time started'),m:T('Elle işlendi','Logged manually')};
     if(r.kind==='nw'){
       return {t:hhmm(r.start)+' · '+T('Ara uyanma','Brief waking'),m:(lvl?lvl.n:'')+cryTxt(r)+(r.settle?' · '+r.settle+mn:'')};
     }
-    var end=r.end?hhmm(r.end)+' ('+dur((r.end-r.start)/60000)+')':T('devam ediyor','ongoing');
-    return {t:hhmm(r.start)+' – '+end,m:(r.kind==='night'?T('Gece','Night'):T('Gündüz','Day'))+(lvl?' · '+lvl.n:'')+(r.place?' · '+placeName(r.place):'')+cryTxt(r)+(r.settle?' · '+r.settle+mn:'')};
+    var end=r.end?hhmm(r.end)+' ('+dur((r.end-r.start)/60000)+')':((Date.now()-r.start>12*3600e3)?T('bitiş saati kaydedilmemiş','no end time logged'):T('devam ediyor','ongoing'));
+    return {t:hhmm(r.start)+' – '+end,m:(r.kind==='night'?T('Gece','Night'):T('Gündüz','Day'))+(lvl?' · '+lvl.n:'')+(r.place?' · '+esc(placeName(r.place)):'')+cryTxt(r)+(r.settle?' · '+r.settle+mn:'')};
   }
 
   function renderToday(now){
-    var ds=dayStart(now),list=records.filter(function(r){return r.start>=ds-2*86400e3}).sort(function(a,b){return b.start-a.start});
+    var ds=dayStart(now),list=records.filter(function(r){return r.start>=ds-2*86400e3||(isSleep(r)&&!r.end)}).sort(function(a,b){return b.start-a.start});
     if(!list.length){
       $('today').innerHTML='<div class="empty">'+T('Henüz kayıt yok. “Uyudu” ile ilk uykuyu, “Ara uyanma” ile uyanıp tekrar daldığı anları ekleyin. Kayıtlar burada saat sırasıyla görünür.','No entries yet. Add the first sleep with “Fell asleep”, and the moments your baby wakes and settles again with “Brief waking”. Entries appear here in time order.')+'</div>';
       return;
@@ -243,7 +243,7 @@
     list.forEach(function(r){
       var l=recLine(r),sw=typeof r.support==='number'?'<span class="sw l'+r.support+'"></span>':'<span class="sw" style="background:transparent"></span>';
       var dk=dsOf(r.start);if(dk!==curDay){if(curDay!==null)h+='</div>';curDay=dk;h+='<div class="day">'+dayLabel(dk,now)+'</div><div class="rows">';}
-      h+='<div class="row">'+sw+'<div class="t">'+l.t+'<span class="m">'+l.m+'</span></div><div class="ra"><button class="del" data-edit="'+r.id+'">'+T('Düzenle','Edit')+'</button><button class="del'+(pendingDel===r.id?' sure':'')+'" data-del="'+r.id+'">'+(pendingDel===r.id?T('Emin misiniz?','Sure?'):T('Sil','Delete'))+'</button></div></div>';
+      h+='<div class="row">'+sw+'<div class="t">'+l.t+'<span class="m">'+l.m+'</span></div><div class="ra"><button class="del" data-edit="'+esc(r.id)+'">'+T('Düzenle','Edit')+'</button><button class="del'+(pendingDel===r.id?' sure':'')+'" data-del="'+esc(r.id)+'">'+(pendingDel===r.id?T('Emin misiniz?','Sure?'):T('Sil','Delete'))+'</button></div></div>';
     });
     $('today').innerHTML=h+'</div>';
   }
@@ -260,7 +260,7 @@
       }).sort(function(a,b){return a.start-b.start});
       items.forEach(function(r){
         if(r.kind==='nw'){nw++;return;}
-        if(typeof r.support!=='number')return;
+        if(typeof r.support!=='number'||!LAD[r.support])return;
         dots+='<span class="dot l'+r.support+(r.kind==='night'?' night':'')+'" title="'+hhmm(r.start)+' '+LAD[r.support].n+'"></span>';
       });
       var lb=day.toLocaleDateString(IL.loc,{weekday:'short',day:'numeric'});
@@ -373,7 +373,25 @@
     var p=IL.pref(),h='<h2 style="margin-bottom:8px">'+T('Dil','Language')+'</h2><div class="chips">';
     [['auto',T('Otomatik','Automatic')],['tr','Türkçe'],['en','English']].forEach(function(x){h+='<button type="button" class="chip" data-act="lang" data-val="'+x[0]+'" aria-pressed="'+(p===x[0])+'">'+x[1]+'</button>'});
     el.innerHTML=h+'</div>';
-    var pv=$('priv');if(pv)pv.setAttribute('href',EN?'privacy.html':'gizlilik.html');
+    var pv=$('priv');if(pv){pv.setAttribute('href',EN?'privacy.html':'gizlilik.html');
+      if(!pv._ov){pv._ov=1;pv.addEventListener('click',function(e){e.preventDefault();openPolicy(pv.getAttribute('href'))})}}
+  }
+  // Gizlilik politikasını uygulama içinde, kapatma düğmeli bir katmanda aç
+  function openPolicy(url){
+    var old=document.getElementById('polov');if(old)old.remove();
+    var o=document.createElement('div');o.id='polov';
+    o.style.cssText='position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column';
+    var bar=document.createElement('div');
+    bar.style.cssText='display:flex;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#1c2540;color:#fff';
+    var b=document.createElement('button');b.type='button';b.textContent='← '+T('Geri','Back');
+    b.style.cssText='background:none;border:0;color:#fff;font:600 16px system-ui,sans-serif;padding:10px 8px;cursor:pointer';
+    var close=function(){o.remove();window.removeEventListener('popstate',close)};
+    b.onclick=function(){try{history.back()}catch(_){close()}};
+    bar.appendChild(b);
+    var f=document.createElement('iframe');f.src=url;f.style.cssText='flex:1;border:0;width:100%;background:#fff';
+    o.appendChild(bar);o.appendChild(f);document.body.appendChild(o);
+    try{history.pushState({pol:1},'')}catch(_){}
+    window.addEventListener('popstate',close);
   }
   function renderSample(now){
     var el=$('sample'),a=age(now);
@@ -475,7 +493,7 @@
     h+='<h3>'+title+'</h3>';
     if(ed)h+='<div class="field"><label for="f-date">'+T('Gün','Day')+'</label><input id="f-date" type="date" value="'+sheet.date+'"></div>';
     h+='<div class="field"><label for="f-time">'+(ed&&m==='sleep'?T('Uykuya dalış saati','Fell asleep at'):T('Saat','Time'))+'</label><input id="f-time" type="time" value="'+sheet.time+'"></div>';
-    if(ed&&m==='sleep'&&sheet.hasEnd)h+='<div class="field"><label for="f-end">'+T('Uyanış saati','Woke up at')+'</label><input id="f-end" type="time" value="'+sheet.endTime+'"></div>';
+    if(ed&&m==='sleep'&&sheet.hasEnd)h+='<div class="field"><label for="f-end">'+(sheet.wasOpen?T('Uyanış saati (boş bırakırsanız hâlâ uyuyor sayılır)','Woke up at (leave empty if still asleep)'):T('Uyanış saati','Woke up at'))+'</label><input id="f-end" type="time" value="'+sheet.endTime+'"></div>';
     if(m==='sleep')h+='<div class="field"><span class="lb">'+T('Uyku türü','Sleep type')+'</span>'+chipsHtml('kind',[T('Gündüz','Day'),T('Gece','Night')],sheet.kind)+'</div>';
     if(m==='sleep'||m==='nw'){
       h+='<div class="field"><span class="lb">'+T('Hangi destekle daldı','Support used to fall asleep')+'</span>'+chipsHtml('support',LAD.map(function(x){return x.n}),sheet.support)+'</div>';
@@ -494,7 +512,7 @@
     var r=null;records.forEach(function(x){if(x.id===id)r=x});if(!r)return;
     var d=new Date(r.start),ds=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),pi=PLACES.indexOf(r.place);
     function t24(ms){var q=new Date(ms);return pad(q.getHours())+':'+pad(q.getMinutes())}
-    sheet={mode:'edit',id:id,rkind:r.kind,kind:r.kind==='night'?1:0,support:typeof r.support==='number'?r.support:settings.target,place:pi<0?0:pi,cry:r.cry!=null?r.cry:1,settle:r.settle||0,fade:typeof r.fade==='number'?r.fade+1:0,fadeT:r.fadeT||'touch',date:ds,time:t24(r.start),endTime:r.end?t24(r.end):'',hasEnd:!!r.end};
+    sheet={mode:'edit',id:id,rkind:r.kind,kind:r.kind==='night'?1:0,support:typeof r.support==='number'?r.support:settings.target,place:pi<0?0:pi,cry:r.cry!=null?r.cry:1,settle:r.settle||0,fade:typeof r.fade==='number'?r.fade+1:0,fadeT:r.fadeT||'touch',date:ds,time:t24(r.start),endTime:r.end?t24(r.end):'',hasEnd:(r.kind==='nap'||r.kind==='night'),wasOpen:!r.end};
     drawSheet();
   }
   function saveEdit(){
@@ -503,7 +521,7 @@
     patch.start=start;
     if(s.rkind==='nap'||s.rkind==='night'){
       patch.kind=s.kind?'night':'nap';patch.support=s.support;patch.place=PLACES[s.place];patch.cry=s.cry;patch.settle=s.settle;patch.fade=s.fade>0?s.fade-1:null;patch.fadeT=s.fade>0?s.fadeT:null;
-      if(s.hasEnd){var end=atTime(s.date,s.endTime);if(isNaN(end)){toast(T('Uyanış saatini kontrol edin','Check the wake-up time'));return;}if(end<=start)end+=86400e3;patch.end=end;}
+      if(s.hasEnd&&!(s.wasOpen&&!s.endTime)){var end=atTime(s.date,s.endTime);if(isNaN(end)){toast(T('Uyanış saatini kontrol edin','Check the wake-up time'));return;}if(end<=start)end+=86400e3;patch.end=end;}
     }else if(s.rkind==='nw'){patch.support=s.support;patch.cry=s.cry;patch.settle=s.settle;patch.fade=s.fade>0?s.fade-1:null;patch.fadeT=s.fade>0?s.fadeT:null;}
     var id=s.id;closeSheet();updRec(id,patch);toast(T('Kayıt güncellendi','Entry updated'));
   }
@@ -582,17 +600,101 @@
   });
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&sheet)closeSheet();});
 
-  $('imp-btn').addEventListener('click',function(){
-    var raw=$('imp-box').value.trim(),list;
-    if(!raw){toast(T('Önce kopyaladığınız metni yapıştırın','Paste the copied text first'));return;}
-    try{list=JSON.parse(raw);}catch(e){toast(T('Metin okunamadı, eksiksiz kopyalayın','Could not read the text, copy it completely'));return;}
-    if(!Array.isArray(list)){toast(T('Metin okunamadı, eksiksiz kopyalayın','Could not read the text, copy it completely'));return;}
+  // Eski sayfadan içe aktarma kartı artık yok
+  (function(){var c=document.getElementById('import');if(c)c.remove()})();
+  // ---- Yedekle / Geri yükle ----
+  var BK_KINDS=['nap','night','nw','wake'];
+  var BK_KEYS=['kind','start','end','support','place','cry','settle','fade','fadeT','created'];
+  var BK_SET=['target','bed','birth','fade','shift','wake','naps','winMode','fadeType','name','chkOn','chkMin','chkLead'];
+  function bkNum(v,min,max){return typeof v==='number'&&isFinite(v)&&v>=min&&v<=max}
+  function bkClean(r){
+    if(!r||typeof r!=='object'||BK_KINDS.indexOf(r.kind)<0||!bkNum(r.start,1.6e12,4.1e12))return null;
+    var o={kind:r.kind,start:r.start};
+    if(bkNum(r.end,1.6e12,4.1e12)&&r.end>r.start)o.end=r.end;else if(r.end===null)o.end=null;
+    if(bkNum(r.support,0,20))o.support=Math.round(r.support);
+    if(bkNum(r.cry,0,3))o.cry=Math.round(r.cry);
+    if(bkNum(r.settle,0,1440))o.settle=Math.round(r.settle);
+    if(bkNum(r.fade,0,60))o.fade=Math.round(r.fade);else if(r.fade===null)o.fade=null;
+    if(typeof r.place==='string'&&r.place.length<=40)o.place=r.place;
+    if(typeof r.fadeT==='string'&&r.fadeT.length<=12)o.fadeT=r.fadeT;else if(r.fadeT===null)o.fadeT=null;
+    return o;
+  }
+  function bkBuild(){
+    var recs=records.map(function(r){var c={};BK_KEYS.forEach(function(k){if(r[k]!==undefined)c[k]=r[k]});return c});
+    var st={};BK_SET.forEach(function(k){if(settings[k]!==undefined)st[k]=settings[k]});
+    return JSON.stringify({app:'uyku-merdiveni',v:1,exported:Date.now(),settings:st,records:recs});
+  }
+  function bkRestore(text){
+    var o;try{o=JSON.parse(text)}catch(e){toast(T('Metin okunamadı, eksiksiz kopyalayın','Could not read the text, copy it completely'));return}
+    var list=Array.isArray(o)?o:(o&&Array.isArray(o.records)?o.records:null);
+    if(!list){toast(T('Bu bir yedek dosyası gibi görünmüyor','This does not look like a backup file'));return}
+    if(list.length>3000){toast(T('Yedek çok büyük (en fazla 3000 kayıt)','Backup is too large (3000 entries max)'));return}
     var have={};records.forEach(function(r){have[r.kind+'|'+r.start]=1});
-    var add=list.filter(function(r){return r&&typeof r.kind==='string'&&typeof r.start==='number'&&!have[r.kind+'|'+r.start]});
-    add.forEach(function(r){var c=Object.assign({},r);delete c.id;addRec(c)});
-    $('imp-box').value='';
-    toast(T('{n} kayıt eklendi','{n} entries added',{n:add.length})+(list.length-add.length?T(', {m} tanesi zaten vardı',', {m} already existed',{m:list.length-add.length}):''));
-  });
+    var add=[];
+    list.forEach(function(r){var c=bkClean(r);if(c&&!have[c.kind+'|'+c.start]){have[c.kind+'|'+c.start]=1;add.push(c)}});
+    var now=Date.now();
+    if(dbCol){add.forEach(function(c){c.created=now;dbCol.add(c).catch(function(){})})}
+    else{add.forEach(function(c,i){c.created=now;c.id='l'+now+i+Math.random().toString(36).slice(2,5);records.push(c)});saveLocal();render()}
+    var setApplied=false;
+    if(o&&!Array.isArray(o)&&o.settings&&typeof o.settings==='object'&&!settings.birth){
+      BK_SET.forEach(function(k){
+        var v=o.settings[k];
+        if(v===undefined||typeof v!==typeof settings[k])return;
+        if(typeof v==='string'){v=v.replace(/[<>&"]/g,'').slice(0,40)}
+        if(typeof v==='number'&&!isFinite(v))return;
+        settings[k]=v;setApplied=true;
+      });
+      if(setApplied)saveSettings();
+    }
+    toast(T('{n} kayıt eklendi','{n} entries added',{n:add.length})+(list.length-add.length?T(', {m} tanesi zaten vardı ya da geçersizdi',', {m} already existed or were invalid',{m:list.length-add.length}):''));
+    if(setApplied)setTimeout(function(){location.reload()},1200);
+  }
+  function bkIsNative(){try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){return false}}
+  function bkCanShare(){try{var f=new File(['x'],'x.json',{type:'application/json'});return !!(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share)}catch(e){return false}}
+  // Android uygulamasında indirme güvenilir değil: yalnızca paylaşım menüsü varsa göster. Tarayıcıda indirme çalışır.
+  function bkNativeShare(){try{return bkIsNative()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share||null}catch(e){return null}}
+  function bkCanFile(){return !!bkNativeShare()||bkCanShare()||!bkIsNative()}
+  function initBackup(){
+    var anchor=$('langcard');if(!anchor||$('bkcard'))return;
+    var sec=document.createElement('section');sec.className='card';sec.id='bkcard';
+    sec.innerHTML='<h2 style="margin-bottom:8px">'+T('Yedekle / Geri yükle','Backup / Restore')+'</h2>'+
+      '<p class="sub" style="margin:0 0 10px">'+T('Kayıtlarınızı ve ayarlarınızı bir yedek olarak saklayın. Telefon değiştirirseniz ya da uygulamayı silerseniz buradan geri yükleyebilirsiniz.','Keep your entries and settings as a backup. If you change phones or delete the app, you can restore them here.')+'</p>'+
+      '<div class="actions"><button class="btn sec" id="bk-copy" type="button">'+T('Yedeği kopyala','Copy backup')+'</button>'+(bkCanFile()?'<button class="btn sec" id="bk-save" type="button">'+(bkNativeShare()?T('Mail ile gönder / paylaş','Send by mail / share'):T('Dosya olarak kaydet','Save as file'))+'</button>':'')+'</div>'+
+      '<p class="sub" style="margin:14px 0 6px">'+T('Geri yüklemek için yedek dosyasını seçin ya da kopyaladığınız metni yapıştırın. Aynı kayıt ikinci kez eklenmez.','To restore, choose the backup file or paste the copied text. The same entry is never added twice.')+'</p>'+
+      '<div class="actions"><button class="btn sec" id="bk-pick" type="button">'+T('Dosya seç','Choose file')+'</button><input id="bk-file" type="file" accept=".json,application/json,text/plain" hidden></div>'+
+      '<textarea class="expbox" id="bk-box" placeholder="'+T('Kopyaladığınız yedek metnini yapıştırın','Paste the copied backup text')+'" aria-label="'+T('Yedek metni','Backup text')+'" style="width:100%;min-height:72px;margin-top:10px"></textarea>'+
+      '<div class="actions"><button class="btn sec" id="bk-go" type="button">'+T('Geri yükle','Restore')+'</button></div>';
+    anchor.insertAdjacentElement('afterend',sec);
+    $('bk-copy').onclick=function(){
+      var t=bkBuild(),box=$('bk-box');
+      function sel(){box.value=t;box.focus();box.select();toast(T('Metni seçtim, kopyalayın','Text selected, copy it'))}
+      try{navigator.clipboard.writeText(t).then(function(){toast(T('Yedek kopyalandı','Backup copied'))},sel)}catch(e){sel()}
+    };
+    if($('bk-save'))$('bk-save').onclick=function(){
+      var t=bkBuild(),d=new Date(),nm='uyku-merdiveni-yedek-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
+      var NS=bkNativeShare();
+      if(NS){NS.share({title:'Uyku Merdiveni '+T('yedek','backup'),text:t,dialogTitle:T('Yedeği gönder','Send backup')}).catch(function(){});return}
+      try{
+        var f=new File([t],nm,{type:'application/json'});
+        if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}
+        var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nm;document.body.appendChild(a);a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+      }catch(e){toast(T('Dosya kaydedilemedi, "Yedeği kopyala"yı deneyin','Could not save the file, try "Copy backup"'))}
+    };
+    $('bk-pick').onclick=function(){$('bk-file').click()};
+    $('bk-file').onchange=function(){
+      var f=this.files&&this.files[0];this.value='';if(!f)return;
+      if(f.size>5e6){toast(T('Dosya çok büyük','File is too large'));return}
+      var rd=new FileReader();rd.onload=function(){bkRestore(String(rd.result||''))};rd.readAsText(f);
+    };
+    $('bk-go').onclick=function(){
+      var t=$('bk-box').value.trim();
+      if(!t){toast(T('Önce yedek metnini yapıştırın','Paste the backup text first'));return}
+      bkRestore(t);$('bk-box').value='';
+    };
+  }
+  initBackup();
+
   $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('bname').value=settings.name||'';
   renderLang();
   render();

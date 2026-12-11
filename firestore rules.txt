@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function okFamily(f) { return f.size() >= 12 && f.size() <= 40; }
+    function numOrNull(v) { return v == null || v is number; }
+    function strOrNull(v, n) { return v == null || (v is string && v.size() <= n); }
+
+    // Uygulamanın yazdığı alanlar dışında alan, yanlış tür veya anlamsız değer kabul edilmez.
+    function validRec(d) {
+      return d.keys().hasOnly(['kind','start','end','support','place','cry','settle','fade','fadeT','created'])
+        && d.get('kind', null) in ['nap','night','nw','wake']
+        && d.get('start', null) is number
+        && d.start > 1600000000000 && d.start < 4100000000000
+        && numOrNull(d.get('end', null))
+        && numOrNull(d.get('support', null))
+        && strOrNull(d.get('place', null), 40)
+        && numOrNull(d.get('cry', null))
+        && numOrNull(d.get('settle', null))
+        && numOrNull(d.get('fade', null))
+        && strOrNull(d.get('fadeT', null), 12)
+        && numOrNull(d.get('created', null));
+    }
+
+    // Uyku kayıtları: yalnızca aile kodunu (yol adını) bilen ve oturum açmış cihaz.
+    // /families üst koleksiyonu için kural yok, yani listelenemez.
+    match /families/{family}/sleep/{doc} {
+      allow read, delete: if signedIn() && okFamily(family);
+      allow create, update: if signedIn() && okFamily(family) && validRec(request.resource.data);
+    }
+  }
+}

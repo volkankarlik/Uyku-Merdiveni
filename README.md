@@ -33,3 +33,15 @@ Dosyaları değiştirip tekrar yüklemeniz yeterli. Uygulama bir sonraki açıl�
 Ana sayfadaki "Uyku sesi" bölümünde hazır sesler (beyaz gürültü, fan, yağmur, kalp atışı, müzik kutusu) var.
 "Dosya ekle" ile telefondan kendi mp3/m4a/wav dosyalarınızı seçebilirsiniz. Dosyalar o telefonda saklanır, her telefona ayrı eklenir.
 Ekran kilitlenince Android'de ses devam eder. iPhone'da kesilirse "Ekran kendiliğinden kapanmasın" kutusunu işaretleyin.
+
+## Android uygulaması (APK) ve bildirimler
+
+`android-build/` klasörü ve `.github/workflows/android.yml` dosyası siteyi Android uygulamasına çevirir. Derlemeyi GitHub kendisi yapar (bedava).
+
+1. Bu dosyaları depoya yükleyin (`android-build/` klasörü, `.github/workflows/android.yml`, `reminders.js`, güncel `index.html`).
+2. GitHub'da depoda **Actions** sekmesini açın, **Android APK** iş akışını seçip **Run workflow** düğmesine basın (dosyalar yüklenince kendiliğinden de başlar).
+3. 5-10 dakika sonra yeşil tik çıkınca o çalışmanın sayfasında en altta **Artifacts** altındaki **uyku-merdiveni-apk** dosyasını indirin (zip içinde `app-debug.apk`).
+4. APK'yı telefonda açıp kurun (bilinmeyen kaynaklardan kuruluma izin isteyebilir).
+5. Uygulamada "Hatırlatıcılar" kartı çıkar. İzin verin, "Deneme bildirimi"ne basıp ekranı kapatarak test edin.
+
+Not: `config.js` Firebase bilgilerinizle birlikte APK'ya gömülür.

@@ -25,6 +25,7 @@
     '.ins-tl-t{position:relative;height:18px;border-radius:5px;background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0/25% 100%,var(--surface2)}' +
     '.ins-tb{position:absolute;top:2px;bottom:2px;border-radius:3px;min-width:2px;cursor:pointer}' +
     '.ins-tb.nap{background:var(--ins-nap)}.ins-tb.night{background:var(--ins-night)}' +
+    '.ins-tb.open{background:transparent;border:2px dashed currentColor;box-sizing:border-box}.ins-tb.open.nap{color:var(--ins-nap)}.ins-tb.open.night{color:var(--ins-night)}' +
     '.ins-tw{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--surface);cursor:pointer}' +
     '.ins-ax{display:grid;grid-template-columns:50px 1fr;gap:8px;margin-top:2px}' +
     '.ins-ax div{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}' +
@@ -185,13 +186,13 @@
     h += '</div>' + (cur.days.length < 2 ? '<p class="ins-note">' + T('Ortalamalar için en az 2 tamamlanmış gün (gece kaydıyla) gerekir.', 'Averages need at least 2 completed days (with a night entry).') + '</p>' : '') + '</div>';
 
     /* zaman çizelgesi */
-    var rows = Math.min(DAYS, 14), tl = '';
+    var rows = Math.min(DAYS, 14), tl = '', staleN = sleeps.filter(function (r) { return !r.end && now - r.start > 12 * 36e5; }).length;
     for (var i = 0; i < rows; i++) {
       var m0 = mid(shift(now, -i)), m1 = shift(m0, 1), seg = '';
       sleeps.forEach(function (r) {
-        var e = r.end || now; if (r.start >= m1 || e <= m0) return;
-        var x = Math.max(r.start, m0), y = Math.min(e, m1), lab = (r.kind === 'night' ? T('Gece', 'Night') : T('Gündüz', 'Nap')) + ' ' + clk(r.start) + ' – ' + (r.end ? clk(r.end) + ' (' + D((r.end - r.start) / 6e4) + ')' : T('devam ediyor', 'ongoing'));
-        seg += '<i class="ins-tb ' + r.kind + '" style="left:' + ((x - m0) / (m1 - m0) * 100).toFixed(2) + '%;width:' + ((y - x) / (m1 - m0) * 100).toFixed(2) + '%"' + tip(lab) + '></i>';
+        var stale = !r.end && now - r.start > 12 * 36e5, e = r.end || (stale ? r.start + 25 * 6e4 : now); if (r.start >= m1 || e <= m0) return;
+        var x = Math.max(r.start, m0), y = Math.min(e, m1), lab = (r.kind === 'night' ? T('Gece', 'Night') : T('Gündüz', 'Nap')) + ' ' + clk(r.start) + ' – ' + (r.end ? clk(r.end) + ' (' + D((r.end - r.start) / 6e4) + ')' : (stale ? T('bitiş saati kaydedilmemiş', 'no end time logged') : T('devam ediyor', 'ongoing')));
+        seg += '<i class="ins-tb ' + r.kind + (stale ? ' open' : '') + '" style="left:' + ((x - m0) / (m1 - m0) * 100).toFixed(2) + '%;width:' + ((y - x) / (m1 - m0) * 100).toFixed(2) + '%"' + tip(lab) + '></i>';
       });
       ctx.records.forEach(function (w) {
         if (w.kind !== 'nw' || w.start < m0 || w.start >= m1) return;
@@ -201,7 +202,7 @@
     }
     h += '<div class="ins-card"><h2>' + T('Uyku çizelgesi', 'Sleep timeline') + '</h2><p class="ins-sub">' + T('Her satır bir gün, soldan sağa 24 saat. Çubuğa dokunursanız saatleri görürsünüz.', 'Each row is one day, 24 hours left to right. Tap a bar to see the times.') + '</p>' + tl +
       '<div class="ins-ax"><span></span><div><span>' + hr(0) + '</span><span>' + hr(6) + '</span><span>' + hr(12) + '</span><span>' + hr(18) + '</span><span>' + hr(24) + '</span></div></div>' +
-      '<div class="ins-lg"><span><i class="ins-sq" style="background:var(--ins-nap)"></i>' + T('Gündüz uykusu', 'Nap') + '</span><span><i class="ins-sq" style="background:var(--ins-night)"></i>' + T('Gece uykusu', 'Night sleep') + '</span><span><i class="ins-dot"></i>' + T('Ara uyanma', 'Brief waking') + '</span></div><p class="ins-tip" aria-live="polite"></p></div>';
+      '<div class="ins-lg"><span><i class="ins-sq" style="background:var(--ins-nap)"></i>' + T('Gündüz uykusu', 'Nap') + '</span><span><i class="ins-sq" style="background:var(--ins-night)"></i>' + T('Gece uykusu', 'Night sleep') + '</span><span><i class="ins-dot"></i>' + T('Ara uyanma', 'Brief waking') + '</span></div><p class="ins-tip" aria-live="polite"></p>' + (staleN ? '<p class="ins-note">' + T('{n} kayıtta uyanış saati yok (kesikli çubuk). Kayıtlar sekmesinde “Düzenle” ile uyanış saatini ekleyin.', '{n} entries have no wake-up time (dashed bar). Add it with “Edit” in the Log tab.', { n: staleN }) + '</p>' : '') + '</div>';
 
     /* günlük dalma süresi + destek basamağı */
     var keys = []; for (var j = DAYS - 1; j >= 0; j--) keys.push(shift(today, -j));

@@ -8,16 +8,26 @@
   window.sleepRemind = function () {};
   if (!native || !box) return;
 
-  var KEY = 'uyku-hatirlat';
+  var KEY = 'uyku-hatirlat', KPLAN = 'uyku-hat-plan', KLATE = 'uyku-hat-gec', KDISM = 'uyku-hat-gec-x';
   var cfg = { on: true, before: 10, closing: true, bedBefore: 30 };
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s) for (var k in s) cfg[k] = s[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+  function lget(k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } }
+  function lset(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
   function toast(t) {
     var el = document.getElementById('toast'); if (!el) return;
     el.textContent = t; el.hidden = false;
     clearTimeout(toast.h); toast.h = setTimeout(function () { el.hidden = true; }, 3000);
   }
   function hhmm(ms) { var d = new Date(ms); return IL.clock(d.getHours(), d.getMinutes()); }
+
+  /* Planlanan bildirim saatlerini hatırla: gecikmeyi anlamak için */
+  var plan = {};
+  try { plan = JSON.parse(localStorage.getItem(KPLAN) || '{}') || {}; } catch (e) { plan = {}; }
+  function setPlan(items) {
+    items.forEach(function (i) { plan[i.id] = i.at; });
+    try { localStorage.setItem(KPLAN, JSON.stringify(plan)); } catch (e) {}
+  }
 
   var last = null, lastKey = '', channelOK = false;
 
@@ -59,6 +69,7 @@
     lastKey = key;
     cancelAll().then(function () { lastKey = key; });
     if (!items.length) return;
+    setPlan(items);
     ensureChannel().then(function () {
       return LN.schedule({ notifications: items.map(function (i) {
         return { id: i.id, title: i.title, body: i.body, channelId: 'uyku', schedule: { at: new Date(i.at), allowWhileIdle: true } };
@@ -77,12 +88,82 @@
     var key = c.at + '|' + c.title;
     if (key === lastCheck) return;
     lastCheck = key;
+    setPlan([{ id: 4, at: c.at }]);
     ensureChannel().then(function () {
       return LN.cancel({ notifications: [{ id: 4 }] }).catch(function () {});
     }).then(function () {
       return LN.schedule({ notifications: [{ id: 4, title: c.title, body: c.body, channelId: 'uyku', schedule: { at: new Date(c.at), allowWhileIdle: true } }] });
     }).catch(function () { lastCheck = ''; });
   };
+
+  /* ---------- gecikme tespiti ve uyarı ---------- */
+  var LATE_MS = 150000; // 2,5 dk üstü gecikme
+  function markLate() { lset(KLATE, Date.now()); showWarn(); }
+  function checkLate() {
+    // Zamanı geçmiş ama hâlâ bekleyen bildirim varsa sistem onu geciktiriyor demektir
+    try {
+      LN.getPending().then(function (r) {
+        var now = Date.now(), late = false;
+        ((r && r.notifications) || []).forEach(function (n) {
+          var at = plan[n.id];
+          if (at && now - at > LATE_MS && now - at < 6 * 3600e3) late = true;
+        });
+        if (late) markLate();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  try {
+    LN.addListener('localNotificationReceived', function (n) {
+      var at = n && plan[n.id];
+      if (at && Date.now() - at > LATE_MS && Date.now() - at < 6 * 3600e3) markLate();
+    });
+  } catch (e) {}
+
+  var warn = null;
+  function ensureWarn() {
+    if (warn) return warn;
+    var st = document.getElementById('status'); if (!st || !st.parentNode) return null;
+    warn = document.createElement('div'); warn.id = 'rm-warn'; warn.className = 'hint'; warn.hidden = true;
+    warn.style.margin = '0 0 14px';
+    st.parentNode.insertBefore(warn, st);
+    return warn;
+  }
+  function showWarn() {
+    var w = ensureWarn(); if (!w) return;
+    if (!(lget(KLATE) > lget(KDISM))) { w.hidden = true; return; }
+    w.textContent = '';
+    var p = document.createElement('p'); p.style.margin = '0 0 8px';
+    p.textContent = T('Hatırlatıcı bildirimi geç gelmiş. Pil tasarrufu ya da uygulama pil kısıtlaması bildirimleri geciktirebilir.', 'A reminder arrived late. Battery saver or an app battery restriction can delay notifications.');
+    w.appendChild(p);
+    var row = document.createElement('div'); row.className = 'chips';
+    var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'chip'; b1.textContent = T('Nasıl düzeltirim', 'How to fix it');
+    b1.onclick = function () {
+      if (window.sleepTab) window.sleepTab('set');
+      var d = document.getElementById('rm-help'); if (d) { d.open = true; try { d.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    };
+    var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'chip'; b2.textContent = T('Kapat', 'Dismiss');
+    b2.onclick = function () { lset(KDISM, Date.now()); w.hidden = true; };
+    row.appendChild(b1); row.appendChild(b2); w.appendChild(row); w.hidden = false;
+  }
+
+  /* ---------- tam zamanlı alarm izni (Android 12+) ---------- */
+  function exactState() {
+    if (!LN.checkExactNotificationSetting) return Promise.resolve(null);
+    return LN.checkExactNotificationSetting().then(function (r) { return r && r.exact_alarm; }).catch(function () { return null; });
+  }
+  function drawExact(el) {
+    exactState().then(function (st) {
+      el.textContent = '';
+      if (!st || st === 'granted') return;
+      var p = document.createElement('p'); p.className = 'sub'; p.style.cssText = 'font-size:13px;margin:10px 0 6px';
+      p.textContent = T('“Alarmlar ve hatırlatıcılar” izni kapalı. Bildirimler birkaç dakika gecikebilir.', 'The “Alarms & reminders” permission is off. Notifications may be delayed by a few minutes.');
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sec small'; b.textContent = T('İzni aç', 'Turn on permission');
+      b.onclick = function () {
+        Promise.resolve(LN.changeExactNotificationSetting()).then(function () { setTimeout(function () { drawExact(el); }, 800); }).catch(function () { toast(T('Ayar açılamadı', 'Could not open the setting')); });
+      };
+      el.appendChild(p); el.appendChild(b);
+    });
+  }
 
   function chip(label, pressed, fn) {
     var b = document.createElement('button');
@@ -99,7 +180,28 @@
     f.appendChild(c); return f;
   }
 
+  function helpBox() {
+    var d = document.createElement('details'); d.id = 'rm-help'; d.style.cssText = 'margin-top:14px;font-size:14px';
+    var sm = document.createElement('summary'); sm.style.cssText = 'cursor:pointer;font-weight:600;min-height:32px';
+    sm.textContent = T('Bildirimler geç geliyorsa', 'If notifications arrive late'); d.appendChild(sm);
+    var intro = document.createElement('p'); intro.className = 'sub'; intro.style.cssText = 'font-size:13px;margin:6px 0';
+    intro.textContent = T('Android pil tasarrufu açıkken ya da uygulama “kısıtlı” sayılınca arka plandaki bildirimleri geciktirebilir. Uygulamayı açınca gelmesi bunun belirtisidir.', 'When battery saver is on or the app is “restricted”, Android can delay background notifications. If they only show up when you open the app, this is why.');
+    d.appendChild(intro);
+    var ol = document.createElement('ol'); ol.style.cssText = 'margin:6px 0 0;padding-left:20px;display:grid;gap:6px';
+    [
+      T('Telefon Ayarlar > Uygulamalar > Uyku Merdiveni > Pil bölümüne girin ve “Kısıtlama yok” (Sınırsız) seçin.', 'Open phone Settings > Apps > Sleep Ladder > Battery and choose “Unrestricted”.'),
+      T('Pil tasarrufu modunu kapatın ya da bu uygulamayı istisna listesine ekleyin.', 'Turn off battery saver or add this app to its exceptions.'),
+      T('Xiaomi, Huawei ve Oppo’da “Otomatik başlat” iznini açın. Samsung’da uygulamayı “uyku modundaki uygulamalar” listesinden çıkarın.', 'On Xiaomi, Huawei and Oppo, turn on “Autostart”. On Samsung, remove the app from the “sleeping apps” list.'),
+      T('Aşağıdaki deneme bildirimine basın, ekranı kapatın ve 5 saniye bekleyin.', 'Tap the test notification below, turn the screen off and wait 5 seconds.')
+    ].forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+    d.appendChild(ol);
+    var a = document.createElement('a'); a.href = 'https://dontkillmyapp.com'; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:inline-block;margin-top:8px;font-size:13px';
+    a.textContent = T('Telefon markanıza özel adımlar (dontkillmyapp.com)', 'Steps for your phone brand (dontkillmyapp.com)'); d.appendChild(a);
+    return d;
+  }
+
   function render() {
+    var wasOpen = !!(document.getElementById('rm-help') || {}).open;
     box.hidden = false; box.textContent = '';
     var h = document.createElement('h2'); h.style.marginBottom = '8px'; h.textContent = T('Hatırlatıcılar', 'Reminders'); box.appendChild(h);
     var lab = document.createElement('label'); lab.className = 'chk';
@@ -117,18 +219,24 @@
     p.textContent = T('Son uyanış saatinden hesaplanır. Uyudu diye işaretleyince bekleyen bildirimler iptal olur.', 'Calculated from the last wake-up time. Pending notifications are cancelled when you mark your baby as asleep.'); box.appendChild(p);
     box.appendChild(row(T('Uyku penceresinden önce', 'Before the sleep window'), [5, 10, 15], 'before'));
     box.appendChild(row(T('Hedef yatıştan önce', 'Before target bedtime'), [15, 30, 60], 'bedBefore'));
+    var ex = document.createElement('div'); ex.id = 'rm-exact'; box.appendChild(ex); drawExact(ex);
     var a = document.createElement('div'); a.className = 'actions'; a.style.marginTop = '14px';
     var t = document.createElement('button'); t.type = 'button'; t.className = 'btn sec small'; t.textContent = T('Deneme bildirimi (5 sn)', 'Test notification (5 s)');
     t.onclick = function () {
       ensurePermission().then(function (ok) {
         if (!ok) { toast(T('Bildirim izni verilmedi', 'Notification permission was not granted')); return; }
         return ensureChannel().then(function () {
-          return LN.schedule({ notifications: [{ id: 9, title: T('Uyku Merdiveni', 'Sleep Ladder'), body: T('Bildirimler çalışıyor.', 'Notifications are working.'), channelId: 'uyku', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
+          var at = Date.now() + 5000; setPlan([{ id: 9, at: at }]);
+          return LN.schedule({ notifications: [{ id: 9, title: T('Uyku Merdiveni', 'Sleep Ladder'), body: T('Bildirimler çalışıyor.', 'Notifications are working.'), channelId: 'uyku', schedule: { at: new Date(at), allowWhileIdle: true } }] });
         }).then(function () { toast(T('5 saniye sonra bildirim gelecek. Ekranı kapatabilirsiniz.', 'A notification will arrive in 5 seconds. You can turn the screen off.')); });
       }).catch(function () { toast(T('Bildirim kurulamadı', 'Could not set up the notification')); });
     };
     a.appendChild(t); box.appendChild(a);
+    var hb = helpBox(); if (wasOpen) hb.open = true; box.appendChild(hb);
   }
   render();
+  showWarn();
+  setTimeout(checkLate, 1500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(checkLate, 1200); var e = document.getElementById('rm-exact'); if (e) drawExact(e); } });
   if (cfg.on) ensurePermission().catch(function () {});
 })();
