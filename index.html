@@ -226,6 +226,93 @@ main{display:block}
 .tabbar button:focus-visible,.seg button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 </style>
+<style>
+/* ===== Görsel yenileme: yalnızca stil, işlev ve içerik değişmez ===== */
+:root{--r:20px;--shadow:0 1px 2px rgba(23,33,43,.06),0 14px 28px -16px rgba(23,33,43,.28);--glow:rgba(31,111,120,.26);--hero-a:#E4F3F3;--hero-b:#FFFFFF;--bg-glow:rgba(31,111,120,.12);--tab-bg:rgba(255,255,255,.86);--accent-hi:#2C8892;--soft:rgba(226,232,238,.65)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--shadow:0 1px 0 rgba(255,255,255,.04) inset,0 16px 30px -16px rgba(0,0,0,.6);--glow:rgba(108,196,198,.30);--hero-a:#1D3646;--hero-b:#172029;--bg-glow:rgba(108,196,198,.12);--tab-bg:rgba(23,32,41,.84);--accent-hi:#86D4D6;--soft:rgba(33,44,55,.6)}}
+:root[data-theme="dark"]{--shadow:0 1px 0 rgba(255,255,255,.04) inset,0 16px 30px -16px rgba(0,0,0,.6);--glow:rgba(108,196,198,.30);--hero-a:#1D3646;--hero-b:#172029;--bg-glow:rgba(108,196,198,.12);--tab-bg:rgba(23,32,41,.84);--accent-hi:#86D4D6;--soft:rgba(33,44,55,.6)}
+
+body{background:radial-gradient(130% 55% at 50% -8%,var(--bg-glow) 0,transparent 62%) no-repeat,var(--bg);background-attachment:fixed}
+.wrap{gap:16px}
+.tab{gap:16px}
+
+/* Üst başlık */
+header.top{padding:2px 2px 0;gap:14px}
+header.top .logo{width:48px;height:48px;border-radius:14px}
+header.top h1{font-size:24px}
+#age{font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Kartlar */
+.card{border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+#status>.card{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;padding:22px 20px 20px;background:linear-gradient(160deg,var(--hero-a),var(--hero-b) 72%)}
+#status>.card::before{content:"";position:absolute;z-index:-1;right:-70px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,var(--glow),transparent 68%);pointer-events:none}
+#status h2{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.16em;margin:0 0 8px!important}
+#status h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--glow)}
+#status .big{font-size:clamp(28px,9vw,38px);line-height:1.05;letter-spacing:-.02em;margin:4px 0 6px}
+#status .sub{font-size:14px}
+
+/* Uyanıklık çubuğu */
+.bar{height:18px;border-radius:9px;margin:22px 0 8px;overflow:visible}
+.bar .win{border-radius:9px;opacity:.45}
+.bar .mark{top:-5px;bottom:-5px;width:6px;border-radius:3px;box-shadow:0 0 0 3px var(--glow)}
+.bar-legend{font-size:11.5px}
+.state{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:7px 13px;font-size:13px}
+.state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.75}
+.state.open{box-shadow:0 8px 18px -8px var(--glow)}
+.next{margin-top:14px;font-size:15px}
+.next b{font:700 16px var(--font-display)}
+
+/* Pencere ayar satırları: daha sakin, ikincil */
+#status .shiftrow{margin-top:12px;padding:8px 10px 10px;border-radius:14px;gap:6px;background:var(--soft)}
+#status .shiftrow+.shiftrow{margin-top:8px}
+#status .shiftrow .sub{flex:0 0 100%;font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+#status .shiftrow .chip{min-height:32px;padding:0 11px;font-size:12.5px}
+
+/* Düğmeler */
+.btn{min-height:54px;border-radius:16px;font-size:17px;transition:transform .12s ease,box-shadow .2s ease,filter .2s ease}
+.btn:not(.sec){background:linear-gradient(180deg,var(--accent-hi),var(--accent));box-shadow:0 12px 22px -12px var(--glow),0 1px 0 rgba(255,255,255,.28) inset}
+.btn.sec{background:transparent;border:1.5px solid var(--line)}
+.btn:active{transform:scale(.97);filter:brightness(.96)}
+.chip{transition:background .15s ease,border-color .15s ease,transform .1s ease}
+.chip:active{transform:scale(.96)}
+#status .actions{margin-top:20px}
+#status .actions .btn:not(.sec):not(.small){flex:1.5 1 150px}
+#status .btn.small{flex:1 1 100%;min-height:44px;background:transparent;border:0;box-shadow:none;color:var(--muted);font-weight:500;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+
+/* Günlük özet kutuları */
+.sum{gap:10px}
+.sum .tl{position:relative;border-radius:18px;padding:14px 12px 12px;box-shadow:var(--shadow)}
+.sum .tl::before{content:"";position:absolute;left:12px;top:0;width:26px;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.sum .k{font-size:10.5px;letter-spacing:.08em}
+.sum .v{font-size:20px;margin:5px 0 2px}
+
+/* Motivasyon kartı */
+.mot{border-left:0;background:linear-gradient(135deg,var(--surface2),var(--surface))}
+.mot p{font-size:15px;line-height:1.5}
+.mot p::before{content:"“";font:700 34px/0 var(--font-display);color:var(--accent);margin-right:6px;vertical-align:-11px}
+
+/* Merdiven basamakları ve listeler */
+.rung{border-radius:14px;padding:12px 14px;transition:background .15s ease,border-color .15s ease,transform .1s ease}
+.rung:active{transform:scale(.99)}
+.rung[aria-pressed="true"]{background:var(--surface2)}
+.seg{border-radius:14px}
+.seg button[aria-selected="true"]{box-shadow:0 2px 6px rgba(0,0,0,.2)}
+
+/* Alt gezinme çubuğu */
+.tabbar{background:var(--tab-bg);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);padding-top:8px}
+.tabbar button{position:relative;isolation:isolate;font-size:11px;transition:color .2s ease}
+.tabbar button svg{transition:transform .2s ease}
+.tabbar button[aria-selected="true"] svg{transform:translateY(-1px) scale(1.08)}
+.tabbar button[aria-selected="true"]::before{content:"";position:absolute;z-index:-1;top:4px;left:50%;margin-left:-26px;width:52px;height:30px;border-radius:15px;background:var(--glow)}
+
+/* Hareket */
+@media (prefers-reduced-motion:no-preference){
+  .tab:not([hidden]){animation:tabIn .28s ease both}
+  #status h2::before{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 4px var(--glow)}50%{box-shadow:0 0 0 8px transparent}}
+}
+</style>
 </head>
 <body>
 
