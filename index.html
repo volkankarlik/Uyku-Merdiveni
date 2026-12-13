@@ -301,11 +301,10 @@ header.top h1{font-size:24px}
 .seg button[aria-selected="true"]{box-shadow:0 2px 6px rgba(0,0,0,.2)}
 
 /* Alt gezinme çubuğu */
-.tabbar{background:var(--tab-bg);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);padding-top:8px}
-.tabbar button{position:relative;isolation:isolate;font-size:11px;transition:color .2s ease}
-.tabbar button svg{transition:transform .2s ease}
-.tabbar button[aria-selected="true"] svg{transform:translateY(-1px) scale(1.08)}
-.tabbar button[aria-selected="true"]::before{content:"";position:absolute;z-index:-1;top:4px;left:50%;margin-left:-26px;width:52px;height:30px;border-radius:15px;background:var(--glow)}
+.tabbar{background:var(--tab-bg);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);padding-top:6px}
+.tabbar button{position:relative;min-width:0;padding:0;font-size:11px;transition:color .2s ease}
+.tabbar button svg{box-sizing:content-box;padding:4px 12px;border-radius:16px;background:transparent;transition:transform .2s ease,background .2s ease}
+.tabbar button[aria-selected="true"] svg{background:var(--glow)}
 
 /* Hareket */
 @media (prefers-reduced-motion:no-preference){
