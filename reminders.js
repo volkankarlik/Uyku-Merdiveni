@@ -6,10 +6,11 @@
   var native = !!(C && C.isNativePlatform && C.isNativePlatform() && LN);
   var box = document.getElementById('remind');
   window.sleepRemind = function () {};
+  window.sleepIdle = function () {};
   if (!native || !box) return;
 
   var KEY = 'uyku-hatirlat', KPLAN = 'uyku-hat-plan', KLATE = 'uyku-hat-gec', KDISM = 'uyku-hat-gec-x';
-  var cfg = { on: true, before: 10, closing: true, bedBefore: 30 };
+  var cfg = { on: true, before: 10, closing: true, bedBefore: 30, idle: true, idleH: 6 };
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s) for (var k in s) cfg[k] = s[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
   function lget(k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } }
@@ -95,6 +96,64 @@
       return LN.schedule({ notifications: [{ id: 4, title: c.title, body: c.body, channelId: 'uyku', schedule: { at: new Date(c.at), allowWhileIdle: true } }] });
     }).catch(function () { lastCheck = ''; });
   };
+
+  /* ---------- "Uzun süredir kayıt yok" hatırlatıcısı (id 6) ---------- */
+  var lastIdle = '', lastInfo = null;
+  function inQuiet(ms) { var d = new Date(ms), m = d.getHours() * 60 + d.getMinutes(); return m >= 22 * 60 || m < 7 * 60; }
+  function cancelIdle() {
+    if (lastIdle === 'none') return;
+    lastIdle = 'none';
+    LN.cancel({ notifications: [{ id: 6 }] }).catch(function () {});
+  }
+  window.sleepIdle = function (i) {
+    if (!i) return;
+    lastInfo = i;
+    maybeAskReview(i);
+    if (!i.last) return; // kayıtlar henüz yüklenmedi ya da hiç kayıt yok
+    if (!cfg.on || !cfg.idle || i.ongoing) { cancelIdle(); return; }
+    var at = i.last + cfg.idleH * 3600e3;
+    if (at <= Date.now() || inQuiet(at)) { cancelIdle(); return; } // gece 22:00-07:00 arası bildirim gelmez
+    var key = at + '|' + i.who + '|' + cfg.idleH;
+    if (key === lastIdle) return;
+    lastIdle = key;
+    setPlan([{ id: 6, at: at }]);
+    ensureChannel().then(function () {
+      return LN.cancel({ notifications: [{ id: 6 }] }).catch(function () {});
+    }).then(function () {
+      return LN.schedule({ notifications: [{ id: 6, title: T('{h} saattir kayıt girilmedi', 'No entry for {h} hours', { h: cfg.idleH }),
+        body: T('{w} uyuyor mu, uyanık mı? Uykuyu ya da uyanışı işlemeyi unutmayın.', 'Is {w} asleep or awake? Don’t forget to log it.', { w: i.who }),
+        channelId: 'uyku', schedule: { at: new Date(at), allowWhileIdle: true } }] });
+    }).catch(function () { lastIdle = ''; });
+  };
+
+  /* ---------- Play uygulama içi yorum (resmi pencere, önceden soru sorulmaz) ---------- */
+  var RV = C.Plugins && C.Plugins.InAppReview;
+  var KFIRST = 'uyku-ilk-gun', KREV = 'uyku-yorum-son', KREVN = 'uyku-yorum-sayi', reviewTried = false;
+  if (!lget(KFIRST)) lset(KFIRST, Date.now());
+  function maybeAskReview(i) {
+    if (reviewTried || !RV || i.ongoing || (i.n || 0) < 10) return;
+    var now = Date.now(), cnt = lget(KREVN), ts = lget(KREV);
+    if (now - lget(KFIRST) < 5 * 86400e3) return;          // en az 5 gün kullanım
+    if (cnt >= 2 || (ts && now - ts < 90 * 86400e3)) return; // en fazla 2 kez, 90 gün arayla
+    reviewTried = true;
+    setTimeout(function () {
+      if (document.hidden) return;
+      lset(KREV, Date.now()); lset(KREVN, cnt + 1);
+      try { Promise.resolve(RV.requestReview()).catch(function () {}); } catch (e) {}
+    }, 4000);
+  }
+  function rateCard() {
+    var c = document.createElement('section'); c.className = 'card'; c.id = 'ratecard';
+    var h = document.createElement('h2'); h.style.marginBottom = '8px'; h.textContent = T('Uygulamayı değerlendir', 'Rate the app'); c.appendChild(h);
+    var p = document.createElement('p'); p.className = 'sub'; p.style.cssText = 'margin:0 0 10px';
+    p.textContent = T('Uyku Merdiveni işinize yaradıysa Google Play’de yıldız vermeniz ve birkaç kelime yazmanız başka ebeveynlerin bulmasına yardım eder. Eksik ya da hatalı bir şey varsa yorumda yazabilirsiniz, okuyorum.', 'If Sleep Ladder helped you, a star rating and a few words on Google Play help other parents find it. If something is missing or broken, tell me in a review. I read them all.');
+    c.appendChild(p);
+    var a = document.createElement('a'); a.className = 'btn sec'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://play.google.com/store/apps/details?id=com.yzwebapps.uykumerdiveni';
+    a.style.cssText = 'display:inline-block;text-decoration:none;text-align:center';
+    a.textContent = T('Play’de değerlendir', 'Rate on Google Play'); c.appendChild(a);
+    box.insertAdjacentElement('afterend', c);
+  }
 
   /* ---------- gecikme tespiti ve uyarı ---------- */
   var LATE_MS = 150000; // 2,5 dk üstü gecikme
@@ -219,6 +278,19 @@
     p.textContent = T('Son uyanış saatinden hesaplanır. Uyudu diye işaretleyince bekleyen bildirimler iptal olur.', 'Calculated from the last wake-up time. Pending notifications are cancelled when you mark your baby as asleep.'); box.appendChild(p);
     box.appendChild(row(T('Uyku penceresinden önce', 'Before the sleep window'), [5, 10, 15], 'before'));
     box.appendChild(row(T('Hedef yatıştan önce', 'Before target bedtime'), [15, 30, 60], 'bedBefore'));
+    var il = document.createElement('label'); il.className = 'chk'; il.style.marginTop = '16px';
+    var ib = document.createElement('input'); ib.type = 'checkbox'; ib.checked = !!cfg.idle;
+    ib.onchange = function () { cfg.idle = ib.checked; save(); lastIdle = ''; if (!cfg.idle) cancelIdle(); else if (lastInfo) window.sleepIdle(lastInfo); };
+    il.appendChild(ib); il.appendChild(document.createTextNode(' ' + T('Uzun süredir kayıt girilmediyse hatırlat', 'Remind me if nothing has been logged for a while'))); box.appendChild(il);
+    var ip = document.createElement('p'); ip.className = 'sub'; ip.style.cssText = 'font-size:13px;margin:6px 0 0';
+    ip.textContent = T('Son kayıttan sonra seçtiğiniz süre dolunca bildirim gelir. Uyku sürerken ve gece 22:00-07:00 arası gelmez.', 'You get a notification once the chosen time has passed since the last entry. Not while a sleep is in progress, and not between 10 pm and 7 am.'); box.appendChild(ip);
+    if (cfg.idle) {
+      var f = document.createElement('div'); f.className = 'field'; f.style.margin = '14px 0 0';
+      var l = document.createElement('span'); l.className = 'lb'; l.textContent = T('Kaç saat sonra', 'After how many hours'); f.appendChild(l);
+      var cs = document.createElement('div'); cs.className = 'chips';
+      [4, 6, 8].forEach(function (m) { cs.appendChild(chip(m + T(' saat', ' h'), cfg.idleH === m, function () { cfg.idleH = m; save(); lastIdle = ''; render(); if (lastInfo) window.sleepIdle(lastInfo); })); });
+      f.appendChild(cs); box.appendChild(f);
+    }
     var ex = document.createElement('div'); ex.id = 'rm-exact'; box.appendChild(ex); drawExact(ex);
     var a = document.createElement('div'); a.className = 'actions'; a.style.marginTop = '14px';
     var t = document.createElement('button'); t.type = 'button'; t.className = 'btn sec small'; t.textContent = T('Deneme bildirimi (5 sn)', 'Test notification (5 s)');
@@ -235,6 +307,7 @@
     var hb = helpBox(); if (wasOpen) hb.open = true; box.appendChild(hb);
   }
   render();
+  rateCard();
   showWarn();
   setTimeout(checkLate, 1500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(checkLate, 1200); var e = document.getElementById('rm-exact'); if (e) drawExact(e); } });

@@ -184,6 +184,10 @@
     $('status').innerHTML=h;
     bt=document.getElementById('birth-top');if(bt&&keep)bt.value=keep;
     try{if(window.sleepRemind)window.sleepRemind(nx);if(window.sleepCheck)window.sleepCheck(chk);}catch(e){}
+    try{
+      var lastRec=0;records.forEach(function(r){lastRec=Math.max(lastRec,r.end||0,r.start||0)});
+      if(window.sleepIdle)window.sleepIdle({last:lastRec,ongoing:!!st.ongoing,n:records.length,who:who()});
+    }catch(e){}
   }
 
   function renderSteps(){
