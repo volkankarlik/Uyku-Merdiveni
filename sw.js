@@ -1,5 +1,5 @@
-var V = 'uyku-v4';
-var SHELL = ['./', 'index.html', 'config.js', 'firebase-sync.js', 'player.js', 'reminders.js', 'i18n.js', 'guide.js', 'guide-en.js', 'keepawake.js', 'insights.js', 'app.js', 'gizlilik.html', 'privacy.html', 'sounds/beyaz.m4a', 'sounds/fan.m4a', 'sounds/yagmur.m4a', 'sounds/kalp.m4a', 'sounds/muzik.m4a', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+var V = 'uyku-v5';
+var SHELL = ['./', 'index.html', 'config.js', 'firebase-sync.js', 'player.js', 'reminders.js', 'i18n.js', 'guide.js', 'guide-en.js', 'keepawake.js', 'insights.js', 'app.js', 'articles.js', 'fonts/fraunces.woff', 'fonts/nunito.woff', 'gizlilik.html', 'privacy.html', 'sounds/beyaz.m4a', 'sounds/fan.m4a', 'sounds/yagmur.m4a', 'sounds/kalp.m4a', 'sounds/muzik.m4a', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
