@@ -322,7 +322,7 @@
   }
   function renderFade(now){
     var el=$('fade'),a=age(now),TTL=T('Kademeli geçiş','Gradual change');
-    if(a.none){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Önce Ayarlar sekmesinden bebeğin doğum tarihini girin.','First enter your baby’s birth date in the Settings tab.')+'</p>';el.hidden=false;return;}
+    if(a.none){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter your baby’s birth date under Menu > Baby profile.')+'</p>';el.hidden=false;return;}
     if(a.f<6){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Bu bölüm 6 ay ve sonrası için hazırlandı. Kaynaklar davranışsal yöntemleri genellikle 6 aydan sonra öneriyor.','This section is for 6 months and older. Sources generally recommend behavioral methods only after 6 months.')+'</p>';el.hidden=false;return;}
     var F=FL(),carry=settings.fadeType==='carry',h='<h2 style="margin-bottom:6px">'+TTL+'</h2>';
     h+='<div class="seg two"><button type="button" role="tab" data-act="fadetype" data-val="touch" aria-selected="'+(!carry)+'">'+T('Dokunuşu azalt','Reduce touch')+'</button><button type="button" role="tab" data-act="fadetype" data-val="carry" aria-selected="'+carry+'">'+T('Sallamayı azalt','Reduce rocking')+'</button></div>';
@@ -453,14 +453,28 @@
     var sl=recent.filter(function(x){return isSleep(x)&&typeof x.support==='number'}),sup='—',sd=T('Kayıt yok','No entries');
     if(sl.length){var av=sl.reduce(function(a,x){return a+x.support},0)/sl.length;sup=LAD[Math.round(av)].n;}
     var hv=recent.filter(function(x){return x.cry===3}).length;if(sl.length)sd=hv?T('{n} kayıtta yoğun ağlama','Heavy crying in {n} entries',{n:hv}):T('Ağlama yoğun değil','Crying not heavy');
-    var h='<div class="tl"><div class="k">'+T('Gündüz uykusu','Naps')+'</div><div class="v">'+(napN?nplural(napN,'{n} uyku','{n} nap','{n} naps'):'—')+'</div><div class="d">'+(napN?dur(napMin):T('Bugün kayıt yok','No entries today'))+'</div></div>';
+    /* Son 24 saat toplam uyku ve yaşa göre genel aralık (makaledeki ay ay tabloyla aynı) */
+    var tot=0;records.forEach(function(x){if(!isSleep(x))return;var s=Math.max(x.start,t-24*3600e3),e=Math.min(x.end||t,t);if(e>s)tot+=(e-s)/60000});
+    var am=age(now),TR=[[14,17],[14,17],[14,17],[14,16],[12,16],[12,16],[12,16],[12,15],[12,15],[11,14],[11,14],[11,14]],rg=am.none?null:TR[Math.min(11,am.m)];
+    var h='<div class="tl total"><div class="k">'+T('Son 24 saat toplam uyku','Total sleep, last 24 h')+'</div><div class="v">'+dur(tot)+'</div>';
+    if(rg){
+      var th=tot/60,st,cl;
+      if(th>rg[1]){st=T('Aralığın üstünde','Above the range');cl='hi'}
+      else if(th>=rg[0]){st=T('Yeterli','Enough');cl='ok'}
+      else if(th>=rg[0]-1.5){st=T('Biraz az','A little low');cl='mid'}
+      else{st=T('Az','Low');cl='low'}
+      h+='<span class="tst '+cl+'">'+st+'</span><div class="tbar"><i style="width:'+Math.min(100,th/rg[1]*100).toFixed(0)+'%"></i><b style="left:'+(rg[0]/rg[1]*100).toFixed(0)+'%"></b></div>';
+      h+='<div class="d">'+T('Bu yaş için genel aralık {a}–{b} sa. Her bebek farklıdır, kayıtlar eksikse toplam düşük görünür.','General range for this age: {a}–{b} h. Every baby is different, and missing entries make the total look low.',{a:rg[0],b:rg[1]})+'</div>';
+    }else h+='<div class="d">'+T('Aralık için doğum tarihini girin.','Enter the birth date to see the age range.')+'</div>';
+    h+='</div>';
+    h+='<div class="tl"><div class="k">'+T('Gündüz uykusu','Naps')+'</div><div class="v">'+(napN?nplural(napN,'{n} uyku','{n} nap','{n} naps'):'—')+'</div><div class="d">'+(napN?dur(napMin):T('Bugün kayıt yok','No entries today'))+'</div></div>';
     h+='<div class="tl"><div class="k">'+T('Gece','Night')+'</div><div class="v">'+(night?dur(nightMin):'—')+'</div><div class="d">'+(night?(nw?nplural(nw,'{n} uyanma','{n} waking','{n} wakings'):T('Uyanma kaydı yok','No wakings logged')):T('Kayıt yok','No entries'))+'</div></div>';
     h+='<div class="tl"><div class="k">'+T('Destek (24 sa)','Support (24 h)')+'</div><div class="v" style="font-size:15px">'+sup+'</div><div class="d">'+sd+'</div></div>';
     el.innerHTML=h;el.hidden=false;
   }
   function renderStage(now){
     var a=age(now),el=$('stage');
-    if(a.none){el.innerHTML='<h2>'+T('Bu ay','This month')+'</h2><p class="sub" style="margin:0">'+T('Önce Ayarlar sekmesinden bebeğin doğum tarihini girin.','First enter your baby’s birth date in the Settings tab.')+'</p>';el.hidden=false;return;}
+    if(a.none){el.innerHTML='<h2>'+T('Bu ay','This month')+'</h2><p class="sub" style="margin:0">'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter your baby’s birth date under Menu > Baby profile.')+'</p>';el.hidden=false;return;}
     var g=UykuGuide.stage(a.f),h='<h2>'+g.title+'</h2><p class="nap">'+g.nap+'</p><ul>';
     g.points.forEach(function(t){h+='<li>'+t+'</li>'});
     el.innerHTML=h+'</ul>';el.hidden=false;

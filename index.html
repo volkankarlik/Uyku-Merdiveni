@@ -216,7 +216,7 @@ main{display:block}
 .steps-d{margin-top:4px}
 .steps-d summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
 .steps-d .steps{margin:10px 0 0}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
 .tabbar button{display:grid;justify-items:center;gap:2px;min-height:52px;border:0;background:transparent;color:var(--muted);font:600 10.5px var(--font-body);cursor:pointer;border-radius:12px}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button[aria-selected="true"]{color:var(--accent)}
@@ -351,13 +351,24 @@ header.top>div{min-width:0}
 .winset[open] summary::after{content:"▴"}
 #tab-ins>#insback{display:flex;align-items:center;gap:6px;min-height:44px;margin:0 0 8px;padding:0 12px 0 6px;border:0;background:none;color:var(--accent);font:700 15px var(--font-body);cursor:pointer}
 
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:88px;padding:12px 6px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:700 13.5px/1.15 var(--font-body);cursor:pointer;box-shadow:var(--shadow);text-align:center;transition:transform .12s ease}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:68px;padding:9px 4px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:700 12.5px/1.15 var(--font-body);cursor:pointer;box-shadow:var(--shadow);text-align:center;transition:transform .12s ease}
 .tile:active{transform:scale(.96)}
-.tile svg{width:28px;height:28px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tile.main{background:linear-gradient(180deg,var(--accent-hi),var(--accent));border-color:transparent;color:var(--accent-fg)}
 .tile.main svg{stroke:var(--accent-fg)}
 #status .actions .btn.small[data-act=marker],#status .btn.small[data-act=marker]{display:flex;margin:14px auto 0;justify-content:center}
+
+.sum .tl.total{grid-column:1/-1;text-align:left}
+.sum .tl.total .v{font-size:26px;margin:4px 0 8px}
+.sum .tl.total .d{margin-top:8px;line-height:1.4}
+.sum .k{font-size:10px;line-height:1.25}
+.sum .v{font-size:17px}
+.tst{display:inline-block;padding:3px 10px;border-radius:999px;font:700 12px var(--font-body);margin:0 0 8px;background:var(--surface2)}
+.tst.ok{background:var(--accent);color:var(--accent-fg)}.tst.mid,.tst.low{background:var(--warn-bg);color:var(--warn)}
+.tbar{position:relative;height:8px;border-radius:99px;background:var(--line);overflow:visible}
+.tbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.tbar b{position:absolute;top:-3px;width:2px;height:14px;border-radius:2px;background:var(--fg);opacity:.55}
 
 .tabbar [data-tab=ins]{display:none}
 

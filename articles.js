@@ -140,7 +140,8 @@
     ['12-14', '3-5', '2', 'Kendi kendini sakinleştirme (el emme, emziği kendi takma) gelişir.', 'Self-soothing (thumb sucking, putting the pacifier in) develops.', 'Müdahaleden önce biraz bekleyin. Diş ağrısı varsa doktorunuza danışın.', 'Wait a moment before stepping in. Ask your doctor about teething pain.'],
     ['11-14', '3-6', '2 (bazen 1)', '<b>12. ay gerilemesi:</b> yürüme, ilk kelimeler, ayrılık kaygısı. Birçok çocuk 12-18 ay arasında tek uykuya geçer.', '<b>12-month regression:</b> walking, first words, separation anxiety. Many children move to one nap between 12 and 18 months.', 'Acele etmeyin, bebeğin yorgunluğuna bakın. 12 ay dolunca küçük bir uyku arkadaşı ve ince bir battaniye düşünülebilir (doktorunuzla konuşun). Tulum kullanmaya devam edebilirsiniz.', 'Do not rush; watch for tiredness. After 12 months a small comfort object and a light blanket can be considered (talk to your doctor). You can keep using a sleep sack.']
   ];
-  function monthLabel(i) { return i === 0 ? T('0-1 ay', '0-1 month') : T(i + '. ay', 'Month ' + i); }
+  /* MON dizisi: 0 = 0-1 ay, 1 = 2. ay, ... 11 = 12. ay */
+  function monthLabel(i) { return i === 0 ? T('0-1 ay', '0-1 month') : T((i + 1) + '. ay', 'Month ' + (i + 1)); }
   function monthBody(i) {
     var m = MON[i], nap = m[2].replace('(bazen 1)', EN ? '(sometimes 1)' : '(bazen 1)');
     var w = m[1], tot = m[0];
@@ -193,7 +194,7 @@
 
   function showList(keep) {
     view = 'list';
-    var bm = birthMonths(), cur = bm < 0 ? -1 : Math.min(11, bm), h = '';
+    var bm = birthMonths(), cur = bm < 0 ? -1 : (bm <= 1 ? 0 : Math.min(11, bm - 1)), h = '';
     if (cur >= 0) h += '<div class="arsec">' + T('Bu ay', 'This month') + '</div><button class="aritem now" data-m="' + cur + '"><b>' + monthLabel(cur) + ' ' + T('rehberi', 'guide') + '</b><small>' + T('Toplam uyku, uyanıklık, gündüz uykusu ve yapabilecekleriniz.', 'Total sleep, wake windows, naps and what you can do.') + '</small></button>';
     h += '<div class="arsec">' + T('Ay ay rehber', 'Month by month') + '</div><div class="armon">';
     for (var i = 0; i < 12; i++) h += '<button data-m="' + i + '"' + (i === cur ? ' class="now"' : '') + '>' + monthLabel(i) + '</button>';
@@ -238,7 +239,7 @@
   function card() {
     var host = document.getElementById('tab-now'), mot = document.getElementById('mot');
     if (!host || document.getElementById('arcard')) return;
-    var bm = birthMonths(), cur = bm < 0 ? -1 : Math.min(11, bm);
+    var bm = birthMonths(), cur = bm < 0 ? -1 : (bm <= 1 ? 0 : Math.min(11, bm - 1));
     var c = document.createElement('section'); c.className = 'card'; c.id = 'arcard';
     c.innerHTML = '<h2 style="margin-bottom:6px">' + T('Makaleler', 'Articles') + '</h2><p class="sub" style="margin:0 0 12px">' + (cur >= 0 ? T('{m} rehberi ve uykuyla ilgili merak edilenler.', '{m} guide and answers to common sleep questions.', { m: monthLabel(cur) }) : T('Ay ay uyku rehberi, güvenli uyku, uyku tulumu ve beslenme.', 'Month-by-month sleep guide, safe sleep, sleep sacks and feeding.')) + '</p><div class="actions" style="margin-top:0"><button type="button" class="btn sec" id="arbtn">' + T('Makaleleri aç', 'Open articles') + '</button></div>';
     host.appendChild(c);
