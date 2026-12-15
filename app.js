@@ -150,9 +150,8 @@
   function renderStatus(now){
     var chk=null,st=derive(now),a=age(now),pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,w=own?[pw.w[0]+sh,pw.w[1]+sh]:[windowFor(a.f)[0]+sh,windowFor(a.f)[1]+sh],h='',t=now.getTime(),nx=null;
     $('age').textContent=a.none?T('Bebeğinizin doğum tarihini girin','Enter your baby’s birth date'):
-      T('{m} ay {d} gün · uyanık kalma penceresi {a} – {b}','{m} mo {d} d · awake window {a} – {b}',{m:a.m,d:a.d,a:dur(w[0]),b:dur(w[1])})
-      +(own?T(' (bebeğinizin uykularına göre)',' (based on your baby’s naps)'):'')
-      +(sh?T(' ({s} dk ayarlı)',' ({s} min adjusted)',{s:sgn(sh)}):'');
+      T('{m} ay {d} gün','{m} mo {d} d',{m:a.m,d:a.d});
+    var wnote=(own?T(' (bebeğinize göre)',' (by your baby)'):'')+(sh?T(' ({s} dk ayarlı)',' ({s} min adjusted)',{s:sgn(sh)}):'');
     var NOW=T('Şimdi','Now');
     if(st.ongoing){
       var o=st.ongoing,el=(t-o.start)/60000;
@@ -185,7 +184,7 @@
       var scale=max+45,pos=Math.min(100,e/scale*100);
       h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2>';
       h+=ringHTML(e/scale,[min/scale,max/scale],cls,T('Uyanık','Awake'),dur(e));
-      h+='<p class="sub" style="text-align:center">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+' · '+T('pencere','window')+' '+dur(min)+'–'+dur(max)+'</p>';
+      h+='<p class="sub" style="text-align:center">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+' · '+T('pencere','window')+' '+dur(min)+'–'+dur(max)+wnote+'</p>';
       h+='<span class="state '+cls+'">'+label+'</span>';
       h+='<p class="next"><b>'+(night?T('Gece yatışı','Bedtime'):T('{n}. gündüz uykusu','Nap {n}',{n:st.naps+1}))+'</b> · '+T('pencere','window')+' '+hhmm(ws)+'–'+hhmm(we)+'</p>';
       if(night){
@@ -454,7 +453,12 @@
     if(sl.length){var av=sl.reduce(function(a,x){return a+x.support},0)/sl.length;sup=LAD[Math.round(av)].n;}
     var hv=recent.filter(function(x){return x.cry===3}).length;if(sl.length)sd=hv?T('{n} kayıtta yoğun ağlama','Heavy crying in {n} entries',{n:hv}):T('Ağlama yoğun değil','Crying not heavy');
     /* Son 24 saat toplam uyku ve yaşa göre genel aralık (makaledeki ay ay tabloyla aynı) */
-    var tot=0;records.forEach(function(x){if(!isSleep(x))return;var s=Math.max(x.start,t-24*3600e3),e=Math.min(x.end||t,t);if(e>s)tot+=(e-s)/60000});
+    var tot=0,iv=[],og=derive(now).ongoing;
+    /* Bitişi olmayan eski kayıtlar sayılmaz (yalnızca şu an süren uyku sayılır); üst üste binen süreler birleştirilir. */
+    records.forEach(function(x){if(!isSleep(x))return;var en=x.end||(og&&x.id===og.id?t:0);if(!en)return;var s=Math.max(x.start,t-24*3600e3),e=Math.min(en,t);if(e>s)iv.push([s,e])});
+    iv.sort(function(p,q){return p[0]-q[0]});
+    (function(){var cs=0,ce=0;iv.forEach(function(p){if(!ce){cs=p[0];ce=p[1];}else if(p[0]<=ce){ce=Math.max(ce,p[1]);}else{tot+=(ce-cs)/60000;cs=p[0];ce=p[1];}});if(ce)tot+=(ce-cs)/60000;})();
+    tot=Math.min(tot,24*60);
     var am=age(now),TR=[[14,17],[14,17],[14,17],[14,16],[12,16],[12,16],[12,16],[12,15],[12,15],[11,14],[11,14],[11,14]],rg=am.none?null:TR[Math.min(11,am.m)];
     var h='<div class="tl total"><div class="k">'+T('Son 24 saat toplam uyku','Total sleep, last 24 h')+'</div><div class="v">'+dur(tot)+'</div>';
     if(rg){
