@@ -129,6 +129,15 @@
   function tmin(v){var p=(v||'').split(':');return (+p[0]||0)*60+(+p[1]||0)}
   function sgn(n){return (n>0?'+':'−')+Math.abs(n)}
 
+  /* Halka sayacı: frac 0-1 ilerleme, win=[başlangıç,bitiş] (0-1) uyku penceresi, cls: ''|'open'|'late'|'sleep' */
+  function ringHTML(frac,win,cls,kicker,big){
+    var R=100,C=2*Math.PI*R,f=Math.max(0,Math.min(1,frac)),ang=f*2*Math.PI,x=120+R*Math.cos(ang),y=120+R*Math.sin(ang);
+    var s='<div class="ringw '+cls+'"><svg viewBox="0 0 240 240" aria-hidden="true"><circle class="rtrack" cx="120" cy="120" r="'+R+'"/>';
+    if(win)s+='<circle class="rwin" cx="120" cy="120" r="'+R+'" stroke-dasharray="'+((win[1]-win[0])*C).toFixed(1)+' '+C.toFixed(1)+'" stroke-dashoffset="'+(-win[0]*C).toFixed(1)+'"/>';
+    s+='<circle class="rprog" cx="120" cy="120" r="'+R+'" stroke-dasharray="'+(f*C).toFixed(1)+' '+C.toFixed(1)+'"/><circle class="rdot" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/></svg>';
+    return s+'<div class="ringc"><span class="rk">'+kicker+'</span><b>'+big+'</b></div></div>';
+  }
+
   /* ---------- render ---------- */
   function renderStatus(now){
     var chk=null,st=derive(now),a=age(now),pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,w=own?[pw.w[0]+sh,pw.w[1]+sh]:[windowFor(a.f)[0]+sh,windowFor(a.f)[1]+sh],h='',t=now.getTime(),nx=null;
@@ -140,7 +149,7 @@
     if(st.ongoing){
       var o=st.ongoing,el=(t-o.start)/60000;
       h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2>';
-      h+='<p class="big">'+T('Uyuyor','Asleep')+' · '+dur(el)+'</p>';
+      h+=ringHTML(el/(o.kind==='night'?720:120),null,'sleep',T('Uyuyor','Asleep'),dur(el));
       h+='<p class="sub">'+T('{k}, {t}’te daldı','{k}, fell asleep at {t}',{k:o.kind==='night'?T('Gece uykusu','Night sleep'):T('Gündüz uykusu','Nap'),t:hhmm(o.start)})+'</p>';
       if(o.kind==='nap'&&el>120)h+='<p class="hint">'+T('Gündüz uykusu 2 saati geçti. Akşam yatışı için nazikçe uyandırabilirsiniz.','This nap is over 2 hours. You can gently wake your baby so bedtime is not pushed back.')+'</p>';
       if(o.kind==='night')h+='<p class="sub next">'+UykuGuide.night(a.f)+'</p>';
@@ -150,7 +159,7 @@
         else if(t<tt+10*60000)h+='<p class="hint ck">'+T('Şimdi {g} yanına git, uykuyu bağlamasına yardımcı ol ❤️','Go to {g} side now and help them link their sleep ❤️',{g:g})+'</p>';
         chk={at:at,title:T('{g} yanına git ❤️','Go to {g} side ❤️',{g:g}),body:T('Uykuyu bağlamasına yardımcı ol. Uyanmaya yakın bir an.','Help them link their sleep. It is close to the usual waking time.')};
       }
-      h+='<div class="actions"><button class="btn" data-act="wake">'+T('Uyandı','Woke up')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button></div></div>';
+      h+='<div class="actions"><button class="btn" data-act="wake">'+T('Uyandı','Woke up')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button><button class="btn sec small" data-tab="ins">'+T('Raporlar','Reports')+'</button></div></div>';
     }else if(!st.lastWake){
       h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2><p class="big">'+T('Son uyanış saatini girin','Enter the last wake-up time')+'</p>';
       h+='<p class="sub">'+T('Sıradaki uyku penceresi bu saatten hesaplanır.','The next sleep window is calculated from this time.')+'</p>';
@@ -167,17 +176,15 @@
       else{cls='late';label=T('Pencere {d} önce kapandı, yorgunluk birikiyor olabilir','The window closed {d} ago, overtiredness may be building',{d:dur(e-max)})}
       var scale=max+45,pos=Math.min(100,e/scale*100);
       h+='<div class="card"><h2 style="margin-bottom:4px">'+NOW+'</h2>';
-      h+='<p class="big">'+T('Uyanık','Awake')+' · '+dur(e)+'</p>';
-      h+='<p class="sub">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+'</p>';
-      h+='<div class="bar" role="img" aria-label="'+T('Uyanıklık süresi ve uyku penceresi','Awake time and sleep window')+'"><div class="win" style="left:'+(min/scale*100)+'%;width:'+((max-min)/scale*100)+'%"></div><div class="mark" style="left:calc('+pos+'% - 2px)"></div></div>';
-      h+='<div class="bar-legend"><span>0</span><span>'+dur(min)+'–'+dur(max)+'</span><span>'+dur(scale)+'</span></div>';
+      h+=ringHTML(e/scale,[min/scale,max/scale],cls,T('Uyanık','Awake'),dur(e));
+      h+='<p class="sub" style="text-align:center">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+' · '+T('pencere','window')+' '+dur(min)+'–'+dur(max)+'</p>';
       h+='<span class="state '+cls+'">'+label+'</span>';
       h+='<p class="next"><b>'+(night?T('Gece yatışı','Bedtime'):T('{n}. gündüz uykusu','Nap {n}',{n:st.naps+1}))+'</b> · '+T('pencere','window')+' '+hhmm(ws)+'–'+hhmm(we)+'</p>';
       if(night){
         h+='<p class="sub">'+T('Hedef yatışınız {t}.','Your target bedtime is {t}.',{t:IL.hm(settings.bed)})+(we<bd.getTime()?T(' Pencere bu saatten önce kapanıyor, aşırı yorulmaması için biraz erken yatırabilirsiniz.',' The window closes before that, so you can put your baby down a little early to avoid overtiredness.'):'')+'</p>';
       }
       h+='<div class="shiftrow"><span class="sub">'+T('Pencere','Window')+'</span><button type="button" class="chip" data-act="winmode" data-val="age" aria-pressed="'+(!own)+'">'+T('Aya göre','By month')+'</button><button type="button" class="chip" data-act="winmode" data-val="own" aria-pressed="'+own+'">'+T('Bebeğime göre','By my baby')+'</button></div><div class="shiftrow"><span class="sub">'+T('Bebeğimin uykusu','My baby gets sleepy')+'</span><button type="button" class="chip" data-act="shiftdown">'+T('Daha erken geliyor','Earlier')+'</button><button type="button" class="chip" data-act="shiftreset" aria-pressed="'+(!sh)+'">'+T('Aynı','Same')+'</button><button type="button" class="chip" data-act="shiftup">'+T('Daha geç geliyor','Later')+'</button></div>';
-      h+='<div class="actions"><button class="btn" data-act="sleep">'+T('Uyudu','Fell asleep')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button><button class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button></div></div>';
+      h+='<div class="actions"><button class="btn" data-act="sleep">'+T('Uyudu','Fell asleep')+'</button><button class="btn sec" data-act="nw">'+T('Ara uyanma','Brief waking')+'</button><button class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button><button class="btn sec small" data-tab="ins">'+T('Raporlar','Reports')+'</button></div></div>';
     }
     if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div></div>'+h;
     var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';

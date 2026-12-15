@@ -85,7 +85,9 @@
           P('İki tane 1,0 TOG tulumu üst üste giydirmek 2,0 TOG etmez. Tek tulum tercih edin.', 'Layering two 1.0 TOG sacks does not make 2.0 TOG. Choose a single sack.') +
           H('Çok mu sıcak, çok mu soğuk?', 'Too hot or too cold?') +
           L(['Bebeğin <b>göğsüne ya da ensesine</b> dokunun. El ve ayaklar normalde daha serindir, ölçüt değildir.', 'Feel your baby’s <b>chest or the back of the neck.</b> Hands and feet are normally cooler and are not a guide.'],
-            ['Sıcak ya da terli ise bir kat çıkarın. Göğsü soğuksa bir kat ekleyin.', 'If hot or sweaty, remove a layer. If the chest feels cool, add one.']) +
+            ['Sıcak ya da terli ise bir kat çıkarın. Göğsü soğuksa bir kat ekleyin.', 'If hot or sweaty, remove a layer. If the chest feels cool, add one.'],
+            ['Genel kural (AAP): bebeğe, aynı ortamda sizin giyeceğinizden <b>en fazla bir kat fazla</b> giydirin. Aşırı ısınma ani bebek ölümü riskini artırır, üşüyor diye fazla giydirmeyin.', 'General rule (AAP): dress your baby in <b>no more than one layer more</b> than you would wear in the same room. Overheating raises the risk of SIDS, so do not over-dress out of fear of the cold.'],
+            ['Sıcaklık değerleri yalnızca rehberdir. Bebeği düzenli kontrol edin.', 'Temperature ranges are only a guide. Check your baby regularly.']) +
           H('Seçerken', 'Choosing one') +
           L(['Boyun ve omuzlarda iyi otursun, baş içeri kaymasın. Tulumlar genelde yaşa değil <b>kiloya</b> göre alınır.', 'It should fit well at neck and shoulders so the head cannot slip inside. Sacks are usually sized by <b>weight</b>, not age.'],
             ['Dönmeye başlayan bebeklerde kolları serbest ya da kolsuz olanlar uygundur.', 'Once your baby starts rolling, choose arms-free or sleeveless styles.'],

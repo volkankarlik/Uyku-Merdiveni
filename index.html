@@ -320,6 +320,41 @@ header.top>div{min-width:0}
 .themebtn:active{transform:scale(.92)}
 .themebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .themebtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Halka sayacı ve gece süsü */
+.ringw{position:relative;width:min(70vw,248px);aspect-ratio:1;margin:10px auto 6px}
+.ringw svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ringw circle{fill:none;stroke-width:14;stroke-linecap:round}
+.ringw .rtrack{stroke:var(--line);opacity:.7}
+.ringw .rwin{stroke:var(--accent);opacity:.3}
+.ringw .rprog{stroke:var(--accent)}
+.ringw .rdot{fill:var(--surface);stroke:var(--accent);stroke-width:5}
+.ringw.open .rprog,.ringw.open .rdot{stroke:var(--ok)}
+.ringw.late .rprog,.ringw.late .rdot{stroke:var(--warn)}
+.ringw.sleep .rprog,.ringw.sleep .rdot{stroke:var(--l3)}
+.ringc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.ringc .rk{font:700 13px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ringc b{font:700 clamp(30px,9vw,40px) var(--font-display);letter-spacing:-.02em}
+#status>.card::after{content:"";position:absolute;top:16px;right:18px;width:34px;height:34px;border-radius:50%;box-shadow:inset -9px 3px 0 0 var(--accent-hi);opacity:.55;pointer-events:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #status>.card{background-image:radial-gradient(1.5px 1.5px at 14% 22%,#fff8,transparent),radial-gradient(1.5px 1.5px at 30% 12%,#fff6,transparent),radial-gradient(2px 2px at 78% 40%,#fff7,transparent),radial-gradient(1.5px 1.5px at 90% 18%,#fff6,transparent),radial-gradient(1.5px 1.5px at 8% 60%,#fff5,transparent),linear-gradient(160deg,var(--hero-a),var(--hero-b))}}
+:root[data-theme="dark"] #status>.card{background-image:radial-gradient(1.5px 1.5px at 14% 22%,#fff8,transparent),radial-gradient(1.5px 1.5px at 30% 12%,#fff6,transparent),radial-gradient(2px 2px at 78% 40%,#fff7,transparent),radial-gradient(1.5px 1.5px at 90% 18%,#fff6,transparent),radial-gradient(1.5px 1.5px at 8% 60%,#fff5,transparent),linear-gradient(160deg,var(--hero-a),var(--hero-b))}
+.tabbar [data-tab=ins]{display:none}
+
+#bellbtn{margin-left:auto}#bellbtn+.themebtn{margin-left:0}
+#tab-set>section.card{display:none}
+#tab-set>section.card.sec-on:not([hidden]){display:block}
+#tab-set[data-sec]>.safety,#tab-set[data-sec]>#setmenu{display:none}
+#tab-set:not([data-sec])>#secbar{display:none}
+#secbar{display:flex;align-items:center;gap:6px;margin:0 0 12px}
+#secbar button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 6px;border:0;background:none;color:var(--accent);font:700 15px var(--font-body);cursor:pointer}
+#secbar span{font:700 18px var(--font-display);margin-left:auto;margin-right:4px}
+#setmenu{display:grid;gap:8px}
+#setmenu .mrow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;text-decoration:none;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer;font:inherit;min-height:60px;box-shadow:var(--shadow)}
+#setmenu .mrow:active{transform:scale(.99)}
+#setmenu .mic{flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--accent)}
+#setmenu .mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#setmenu .mtx{flex:1;min-width:0}#setmenu .mtx b{display:block;font-size:16px}#setmenu .mtx small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.3}
+#setmenu .mch{flex:0 0 auto;color:var(--muted);font-size:20px}
+
 #themecard h2{margin-bottom:12px}
 </style>
 </head>
@@ -329,6 +364,7 @@ header.top>div{min-width:0}
   <header class="top">
     <img class="logo" src="icon-192.png" alt="" width="44" height="44">
     <div><h1>Uyku Merdiveni</h1><p id="age"></p></div>
+    <button type="button" class="themebtn" id="bellbtn" aria-label="Bildirimler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg></button>
     <button type="button" class="themebtn" id="themebtn" aria-label="Tema"></button>
   </header>
 
@@ -385,7 +421,7 @@ header.top>div{min-width:0}
     </div>
 
     <div class="tab" id="tab-set" role="tabpanel" aria-label="Ayarlar" hidden>
-      <section class="card">
+      <section class="card" id="profcard">
         <div class="field" style="margin:0">
           <label for="bed">Hedef yatış saati</label>
           <input id="bed" type="time" value="20:00">
@@ -514,6 +550,76 @@ header.top>div{min-width:0}
 <script type="module" src="firebase-sync.js"></script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}
+</script>
+<script>
+(function(){
+  var T=window.T||function(a){return a},tab=document.getElementById('tab-set');if(!tab)return;
+  var IC={
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.2-5 6.5-5s5.7 1.5 6.5 5"/><path d="M16 5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.5 5"/>',
+    save:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>',
+    book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 8h6"/>',
+    star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+    mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    chart:'<path d="M5 20V11M12 20V4M19 20v-6"/>',
+    shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
+  };
+  var SECS=[
+    {id:'prof',ic:'user',t:['Bebek profili','Baby profile'],s:['Ad, doğum tarihi, hedef yatış saati','Name, birth date, target bedtime'],cards:['profcard']},
+    {id:'notif',ic:'bell',t:['Bildirimler','Notifications'],s:['Hatırlatıcılar, uyku bağlama','Reminders, sleep linking'],cards:['chk','remind']},
+    {id:'look',ic:'sun',t:['Görünüm','Appearance'],s:['Açık, koyu ya da otomatik tema','Light, dark or automatic theme'],cards:['themecard']},
+    {id:'lang',ic:'globe',t:['Dil','Language'],s:['Türkçe, English','Türkçe, English'],cards:['langcard']},
+    {id:'sync',ic:'users',t:['Aile kodu','Family code'],s:['Eşinizle aynı kayıtları paylaşın','Share the same entries with your partner'],cards:['sync']},
+    {id:'bk',ic:'save',t:['Yedekle / Geri yükle','Backup / Restore'],s:['Kayıtlarınızı yedekleyin','Back up your entries'],cards:['bkcard','import']},
+    {id:'rate',ic:'star',t:['Uygulamayı değerlendir','Rate the app'],s:['Google Play’de puan verin','Rate on Google Play'],cards:['ratecard'],need:'ratecard'}
+  ];
+  var menu=document.createElement('div');menu.id='setmenu';
+  var bar=document.createElement('div');bar.id='secbar';
+  bar.innerHTML='<button type="button" id="secback"><span style="font:inherit;margin:0">←</span> '+T('Menü','Menu')+'</button><span id="sectitle"></span>';
+  tab.insertBefore(menu,tab.firstChild);tab.insertBefore(bar,tab.firstChild);
+  function svg(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>'}
+  function row(tag,attrs,ic,t,s){return '<'+tag+' class="mrow" '+attrs+'><span class="mic">'+svg(ic)+'</span><span class="mtx"><b>'+T(t[0],t[1])+'</b><small>'+T(s[0],s[1])+'</small></span><span class="mch" aria-hidden="true">›</span></'+tag+'>'}
+  function build(){
+    var h='';
+    SECS.forEach(function(x){if(x.need&&!document.getElementById(x.need))return;h+=row('button','type="button" data-sec="'+x.id+'"',x.ic,x.t,x.s)});
+    h+=row('button','type="button" data-tab="ins"','chart',['Raporlar','Reports'],['Uyku analizi ve eğilimler','Sleep analysis and trends']);
+    h+=row('button','type="button" data-go="articles"','book',['Makaleler','Articles'],['Ay ay rehber ve uyku yazıları','Month-by-month guide and sleep articles']);
+    h+=row('a','href="mailto:yz.webapps@gmail.com?subject=Uyku%20Merdiveni"','mail',['Bize ulaşın','Contact us'],['yz.webapps@gmail.com','yz.webapps@gmail.com']);
+    h+=row('button','type="button" data-go="privacy"','shield',['Gizlilik politikası','Privacy policy'],['Verileriniz nasıl saklanır','How your data is stored']);
+    menu.innerHTML=h;
+  }
+  function clear(){Array.prototype.forEach.call(tab.querySelectorAll('.sec-on'),function(e){e.classList.remove('sec-on')})}
+  function showMenu(){clear();tab.removeAttribute('data-sec');build();window.scrollTo(0,0)}
+  function showSec(id){
+    var x=SECS.filter(function(s){return s.id===id})[0];if(!x)return;
+    clear();x.cards.forEach(function(c){var e=document.getElementById(c);if(e)e.classList.add('sec-on')});
+    tab.setAttribute('data-sec',id);document.getElementById('sectitle').textContent=T(x.t[0],x.t[1]);window.scrollTo(0,0);
+  }
+  menu.addEventListener('click',function(e){
+    var b=e.target.closest('[data-sec],[data-go]');if(!b)return;
+    if(b.hasAttribute('data-sec'))showSec(b.getAttribute('data-sec'));
+    else if(b.getAttribute('data-go')==='articles'){if(window.sleepArticles)window.sleepArticles()}
+    else if(b.getAttribute('data-go')==='privacy'){var p=document.getElementById('priv');if(p)p.click()}
+  });
+  document.getElementById('secback').onclick=showMenu;
+  document.addEventListener('click',function(e){var b=e.target.closest('.tabbar [data-tab=set]');if(b)showMenu()});
+  var bell=document.getElementById('bellbtn');
+  bell.setAttribute('aria-label',T('Bildirimler','Notifications'));
+  bell.onclick=function(){if(window.sleepTab)window.sleepTab('set');showSec('notif')};
+  window.sleepMenu=function(id){if(window.sleepTab)window.sleepTab('set');if(id)showSec(id);else showMenu()};
+  // Sekme adı: Ayarlar -> Menü
+  var tb=document.querySelector('.tabbar [data-tab=set]');
+  if(tb){var sp=tb.querySelector('span');if(sp)sp.textContent=T('Menü','Menu');var sv=tb.querySelector('svg');if(sv)sv.innerHTML='<path d="M4 7h16M4 12h16M4 17h16"/>'}
+  tab.setAttribute('aria-label',T('Menü','Menu'));
+  // Gizlilik satırı menüde ayrı satır olduğu için alttaki bağlantıyı gizle
+  var pv=document.getElementById('priv');if(pv&&pv.parentNode)pv.parentNode.style.display='none';
+  showMenu();
+  // Dinamik kartlar (yedek, değerlendirme) sonradan eklendiği için menüyü bir kez daha kur
+  setTimeout(function(){if(!tab.hasAttribute('data-sec'))build()},1500);
+})();
 </script>
 </body>
 </html>

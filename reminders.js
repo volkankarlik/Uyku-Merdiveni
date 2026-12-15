@@ -197,7 +197,7 @@
     var row = document.createElement('div'); row.className = 'chips';
     var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'chip'; b1.textContent = T('Nasıl düzeltirim', 'How to fix it');
     b1.onclick = function () {
-      if (window.sleepTab) window.sleepTab('set');
+      if (window.sleepMenu) window.sleepMenu('notif'); else if (window.sleepTab) window.sleepTab('set');
       var d = document.getElementById('rm-help'); if (d) { d.open = true; try { d.scrollIntoView({ block: 'center' }); } catch (e) {} }
     };
     var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'chip'; b2.textContent = T('Kapat', 'Dismiss');
