@@ -370,6 +370,21 @@ header.top>div{min-width:0}
 .tbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
 .tbar b{position:absolute;top:-3px;width:2px;height:14px;border-radius:2px;background:var(--fg);opacity:.55}
 
+#smwrap{margin:0 0 14px}#smwrap .btn{width:100%}
+#smov{position:fixed;inset:0;z-index:99997}
+#smov[hidden]{display:none}
+#smov .smback{position:absolute;inset:0;background:rgba(5,10,16,.55)}
+#smov .smsheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.35);padding-bottom:env(safe-area-inset-bottom,0px);animation:smup .22s ease-out}
+@keyframes smup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#smov .smhead{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 6px 18px}
+#smov .smhead b{font:700 19px var(--font-display)}
+#smov .smhead button{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface);color:var(--fg);font-size:17px;cursor:pointer}
+#smbody{overflow:auto;padding:4px 16px 20px;-webkit-overflow-scrolling:touch}
+#smbody>#sample{border:0;box-shadow:none;background:transparent;padding:0;display:block}
+#smbody>#sample[hidden]{display:none}
+#smbody .sm-t{display:none}
+@media (prefers-reduced-motion:reduce){#smov .smsheet{animation:none}}
+
 .tabbar [data-tab=ins]{display:none}
 
 #bellbtn{margin-left:auto}#bellbtn+.themebtn{margin-left:0}
@@ -652,6 +667,27 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   showMenu();
   // Dinamik kartlar (yedek, değerlendirme) sonradan eklendiği için menüyü bir kez daha kur
   setTimeout(function(){if(!tab.hasAttribute('data-sec'))build()},1500);
+})();
+</script>
+<script>
+(function(){
+  var T=window.T||function(a){return a},sm=document.getElementById('sample'),st=document.getElementById('status');
+  if(!sm||!st)return;
+  var wrap=document.createElement('div');wrap.id='smwrap';
+  wrap.innerHTML='<button type="button" class="btn sec" id="smbtn">'+T('Günlük program','Daily schedule')+'</button>';
+  st.parentNode.insertBefore(wrap,st.nextSibling);
+  var ov=document.createElement('div');ov.id='smov';ov.hidden=true;ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+  ov.innerHTML='<div class="smback"></div><div class="smsheet"><div class="smhead"><b>'+T('Günlük program','Daily schedule')+'</b><button type="button" id="smx" aria-label="'+T('Kapat','Close')+'">✕</button></div><div id="smbody"><p class="sub" id="smnone" hidden>'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter the birth date under Menu > Baby profile.')+'</p></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('smbody').appendChild(sm);
+  var pushed=false;
+  function openSm(){document.getElementById('smnone').hidden=!sm.hidden;ov.hidden=false;document.body.style.overflow='hidden';try{history.pushState({sm:1},'');pushed=true}catch(e){}}
+  function closeSm(fromPop){if(ov.hidden)return;ov.hidden=true;document.body.style.overflow='';if(pushed&&!fromPop){pushed=false;try{history.back()}catch(e){}}else pushed=false}
+  document.getElementById('smbtn').onclick=openSm;
+  document.getElementById('smx').onclick=function(){closeSm(false)};
+  ov.querySelector('.smback').onclick=function(){closeSm(false)};
+  window.addEventListener('popstate',function(){closeSm(true)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSm(false)});
 })();
 </script>
 <script>
