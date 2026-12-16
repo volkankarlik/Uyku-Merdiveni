@@ -684,14 +684,14 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   var T=window.T||function(a){return a},sm=document.getElementById('sample'),st=document.getElementById('status');
   if(!sm||!st)return;
   var wrap=document.createElement('div');wrap.id='smwrap';
-  wrap.innerHTML='<button type="button" class="btn sec" id="smbtn">'+T('Günlük program','Daily schedule')+'</button>';
+  wrap.innerHTML='<button type="button" class="btn sec" id="smbtn">'+T('Örnek günlük program','Sample daily schedule')+'</button>';
   st.parentNode.insertBefore(wrap,st.nextSibling);
   var ov=document.createElement('div');ov.id='smov';ov.hidden=true;ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
-  ov.innerHTML='<div class="smback"></div><div class="smsheet"><div class="smhead"><b>'+T('Günlük program','Daily schedule')+'</b><button type="button" id="smx" aria-label="'+T('Kapat','Close')+'">✕</button></div><div id="smbody"><p class="sub" id="smnone" hidden>'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter the birth date under Menu > Baby profile.')+'</p></div></div>';
+  ov.innerHTML='<div class="smback"></div><div class="smsheet"><div class="smhead"><b>'+T('Örnek günlük program','Sample daily schedule')+'</b><button type="button" id="smx" aria-label="'+T('Kapat','Close')+'">✕</button></div><div id="smbody"><p class="sub" id="smnone" hidden>'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter the birth date under Menu > Baby profile.')+'</p></div></div>';
   document.body.appendChild(ov);
   document.getElementById('smbody').appendChild(sm);
   var pushed=false;
-  function openSm(){document.getElementById('smnone').hidden=!sm.hidden;ov.hidden=false;document.body.style.overflow='hidden';try{history.pushState({sm:1},'');pushed=true}catch(e){}}
+  function openSm(){try{if(window.sleepPlan)window.sleepPlan()}catch(e){}document.getElementById('smnone').hidden=!sm.hidden;ov.hidden=false;document.body.style.overflow='hidden';try{history.pushState({sm:1},'');pushed=true}catch(e){}}
   function closeSm(fromPop){if(ov.hidden)return;ov.hidden=true;document.body.style.overflow='';if(pushed&&!fromPop){pushed=false;try{history.back()}catch(e){}}else pushed=false}
   document.getElementById('smbtn').onclick=openSm;
   document.getElementById('smx').onclick=function(){closeSm(false)};

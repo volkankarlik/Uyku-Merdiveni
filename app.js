@@ -413,12 +413,43 @@
     try{history.pushState({pol:1},'')}catch(_){}
     window.addEventListener('popstate',close);
   }
+  /* Bugünkü gerçek kayıtlara göre günün geri kalanı için öneri: kalan uykular ve gece yatışı */
+  function restPlan(now){
+    var a=age(now);if(a.none||a.f<4)return null;
+    var st=derive(now),t=now.getTime(),cn=napsPerDay(a.f),wk=tmin(settings.wake||'07:00'),bd=tmin(settings.bed||'20:00');
+    var pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,base=own?pw.w:windowFor(a.f),w=[base[0]+sh,base[1]+sh];
+    var sm=UykuGuide.sample(a.f,wk,bd,cn),lens=[];
+    if(sm)sm.rows.forEach(function(r){if(r.b!=null)lens.push(r.b-r.a)});
+    if(!lens.length)lens=[90];
+    var bdt=new Date(now);bdt.setHours(Math.floor(bd/60),bd%60,0,0);var bed=bdt.getTime();
+    var cursor,rows=[],done=st.naps;
+    if(st.ongoing){var o=st.ongoing;if(o.kind==='night')return null;cursor=Math.max(t,o.start+(lens[Math.min(done-1,lens.length-1)]||60)*60000);rows.push({k:T('Tahmini uyanış','Expected wake-up'),a:cursor});}
+    else if(st.lastWake&&st.lastWake>=st.ds-4*3600e3)cursor=st.lastWake;else return null;
+    for(var i=0;i<cn-done;i++){
+      var idx=done+i,len=lens[Math.min(idx,lens.length-1)]||60,ws=cursor+w[0]*60000,we=cursor+w[1]*60000,mid=Math.max(t,(ws+we)/2);
+      rows.push({k:T('{n}. gündüz uykusu','Nap {n}',{n:idx+1}),a:Math.max(ws,t>ws&&t<we?t:ws),b:we,len:len});
+      cursor=mid+len*60000;
+    }
+    var bs=cursor+w[0]*60000,be=cursor+w[1]*60000,msg;
+    rows.push({k:T('Gece yatışı','Bedtime'),a:bs,b:be});
+    if(bs>bed+45*60000)msg=T('Son uyku geç bitiyor, gece yatışı hedefinizden ({t}) geç kalabilir. Son uykuyu kısaltmayı ya da biraz erken uyandırmayı düşünebilirsiniz.','The last nap ends late, so bedtime may slip past your target ({t}). Consider shortening the last nap or waking your baby a little earlier.',{t:IL.hm(settings.bed||'20:00')});
+    else if(be<bed-45*60000)msg=T('Pencere hedef yatışınızdan ({t}) çok önce kapanıyor. Yorgunluk birikmemesi için yatışı biraz erkene alabilirsiniz.','The window closes well before your target bedtime ({t}). You can move bedtime a bit earlier to avoid overtiredness.',{t:IL.hm(settings.bed||'20:00')});
+    else msg=T('Hedef yatışınız ({t}) bu plana uyuyor.','Your target bedtime ({t}) fits this plan.',{t:IL.hm(settings.bed||'20:00')});
+    return {rows:rows,msg:msg};
+  }
   function renderSample(now){
     var el=$('sample'),a=age(now);
     if(a.none){el.hidden=true;return;}
     var f=a.f,mo=Math.floor(f),wk=tmin(settings.wake||'07:00'),bd=tmin(settings.bed||'20:00');
     var h='<details id="sample-d"'+(sampleOpen?' open':'')+'><summary class="sm-t">'+T('Örnek gün','Sample day')+'</summary>';
     var an=UykuGuide.autoNaps(f),cn=napsPerDay(f),sm=UykuGuide.sample(f,wk,bd,cn);
+    var rp=restPlan(now);
+    if(rp){
+      h+='<div class="plan"><p class="lb" style="font-weight:700;margin:6px 0 8px">'+T('Bugünün devamı (kayıtlarınıza göre)','Rest of today (based on your entries)')+'</p><div class="smp">';
+      rp.rows.forEach(function(r){h+='<div class="sr"><span class="sk">'+r.k+'</span><span class="sv">'+hhmm(r.a)+(r.b!=null?' – '+hhmm(r.b):'')+'</span></div>';});
+      h+='</div><p class="ev" style="margin:8px 0 14px">'+rp.msg+' '+T('Son uyanışınıza göre hesaplanır, kayıt girdikçe güncellenir.','Calculated from the last wake-up and updated as you log.')+'</p></div>';
+      h+='<p class="lb" style="font-weight:700;margin:6px 0 8px">'+T('Örnek gün (sabah uyanışına göre)','Sample day (from the morning wake-up)')+'</p>';
+    }
     if(!sm){h+='<p class="sub" style="margin:0">'+T('4 aydan küçük bebeklerde uyku saatleri çok değişir, saatlik bir düzen önermiyorum. Uyku işaretlerine ve uyanıklık süresine bakın.','Under 4 months sleep times vary a lot, so I do not suggest a clock-based schedule. Watch sleepy cues and awake time instead.')+'</p>';}
     else{
       h+='<div class="field" style="margin:8px 0 10px"><label for="wake-in">'+T('Sabah uyanış saati','Morning wake-up time')+'</label><input id="wake-in" type="time" value="'+(settings.wake||'07:00')+'"></div>';
@@ -737,6 +768,7 @@
   $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('bname').value=settings.name||'';
   renderLang();
   render();
+  window.sleepPlan=function(){try{renderSample(new Date())}catch(e){}};
   window.sleepRefresh=function(){try{renderStatus(new Date())}catch(e){}};
   setInterval(function(){if(!sheet){var n=new Date();renderStatus(n);renderSummary(n);}},30000);
 
