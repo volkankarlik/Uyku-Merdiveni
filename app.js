@@ -138,9 +138,11 @@
   function tile(attr,ic,label,main){return '<button type="button" class="tile'+(main?' main':'')+'" '+attr+'><svg viewBox="0 0 24 24" aria-hidden="true">'+TI[ic]+'</svg><span>'+label+'</span></button>'}
   function tiles(main,extra){return '<div class="tiles">'+main+tile('data-act="nw"','crib',T('Ara uyanma','Brief waking'))+tile('data-tab="ins"','chart',T('Raporlar','Reports'))+'</div>'+(extra||'')}
   /* Halka sayacı: frac 0-1 ilerleme, win=[başlangıç,bitiş] (0-1) uyku penceresi, cls: ''|'open'|'late'|'sleep' */
+  function babyPhoto(kind){var u=null,w=null;try{u=localStorage.getItem('uyku-foto-uyanik');w=localStorage.getItem('uyku-foto-uyuyor')}catch(e){}return kind==='sleep'?(w||u):(u||w)}
   function ringHTML(frac,win,cls,kicker,big){
     var R=100,C=2*Math.PI*R,f=Math.max(0,Math.min(1,frac)),ang=f*2*Math.PI,x=120+R*Math.cos(ang),y=120+R*Math.sin(ang);
-    var s='<div class="ringw '+cls+'"><svg viewBox="0 0 240 240" aria-hidden="true"><circle class="rtrack" cx="120" cy="120" r="'+R+'"/>';
+    var ph=babyPhoto(cls==='sleep'?'sleep':'awake');
+    var s='<div class="ringw '+cls+(ph?' hasp':'')+'">'+(ph?'<div class="ringp" style="background-image:url('+ph+')"></div>':'')+'<svg viewBox="0 0 240 240" aria-hidden="true"><circle class="rtrack" cx="120" cy="120" r="'+R+'"/>';
     if(win)s+='<circle class="rwin" cx="120" cy="120" r="'+R+'" stroke-dasharray="'+((win[1]-win[0])*C).toFixed(1)+' '+C.toFixed(1)+'" stroke-dashoffset="'+(-win[0]*C).toFixed(1)+'"/>';
     s+='<circle class="rprog" cx="120" cy="120" r="'+R+'" stroke-dasharray="'+(f*C).toFixed(1)+' '+C.toFixed(1)+'"/><circle class="rdot" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="9"/></svg>';
     return s+'<div class="ringc"><span class="rk">'+kicker+'</span><b>'+big+'</b></div></div>';
@@ -735,6 +737,7 @@
   $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('bname').value=settings.name||'';
   renderLang();
   render();
+  window.sleepRefresh=function(){try{renderStatus(new Date())}catch(e){}};
   setInterval(function(){if(!sheet){var n=new Date();renderStatus(n);renderSummary(n);}},30000);
 
   /* ---------- shared storage (Firebase, started by firebase-sync.js) ---------- */

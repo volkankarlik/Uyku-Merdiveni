@@ -385,6 +385,16 @@ header.top>div{min-width:0}
 #smbody .sm-t{display:none}
 @media (prefers-reduced-motion:reduce){#smov .smsheet{animation:none}}
 
+.ringw .ringp{position:absolute;inset:13%;border-radius:50%;background-size:cover;background-position:center;overflow:hidden}
+.ringw .ringp::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.7))}
+.ringw.hasp .ringc{justify-content:flex-end;padding-bottom:19%;gap:0}
+.ringw.hasp .ringc .rk{color:rgba(255,255,255,.85);font-size:11px}
+.ringw.hasp .ringc b{color:#fff;font-size:clamp(22px,6.5vw,28px);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.fotorow{display:flex;align-items:center;gap:12px;margin:10px 0 0}
+.fotorow .fp{flex:0 0 auto;width:56px;height:56px;border-radius:50%;background:var(--surface2) center/cover;border:1px solid var(--line)}
+.fotorow .ft{flex:1;min-width:0;font-weight:600;font-size:14px}
+.fotorow .btn{flex:0 0 auto}
+
 .tabbar [data-tab=ins]{display:none}
 
 #bellbtn{margin-left:auto}#bellbtn+.themebtn{margin-left:0}
@@ -656,7 +666,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   document.addEventListener('click',function(e){var b=e.target.closest('.tabbar [data-tab=set]');if(b)showMenu()});
   var bell=document.getElementById('bellbtn');
   bell.setAttribute('aria-label',T('Bildirimler','Notifications'));
-  bell.onclick=function(){if(window.sleepTab)window.sleepTab('set');showSec('notif')};
+  bell.onclick=function(){if(!tab.hidden&&tab.getAttribute('data-sec')==='notif'){if(window.sleepTab)window.sleepTab('now');return}if(window.sleepTab)window.sleepTab('set');showSec('notif')};
   window.sleepMenu=function(id){if(window.sleepTab)window.sleepTab('set');if(id)showSec(id);else showMenu()};
   // Sekme adı: Ayarlar -> Menü
   var tb=document.querySelector('.tabbar [data-tab=set]');
@@ -688,6 +698,33 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   ov.querySelector('.smback').onclick=function(){closeSm(false)};
   window.addEventListener('popstate',function(){closeSm(true)});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSm(false)});
+})();
+</script>
+<script>
+(function(){
+  var T=window.T||function(a){return a},pc=document.getElementById('profcard');if(!pc)return;
+  var KS=[['uyku-foto-uyanik',T('Uyanıkken fotoğrafı','Photo when awake')],['uyku-foto-uyuyor',T('Uyurken fotoğrafı','Photo when asleep')]];
+  var box=document.createElement('div');box.style.marginTop='18px';
+  function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function put(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);return true}catch(e){return false}}
+  function shrink(file,cb){
+    var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){
+      var S=480,c=document.createElement('canvas');c.width=c.height=S;var x=c.getContext('2d'),m=Math.min(im.width,im.height);
+      x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);cb(c.toDataURL('image/jpeg',.82))};im.onerror=function(){cb(null)};im.src=rd.result};rd.onerror=function(){cb(null)};rd.readAsDataURL(file)}
+  function draw(){
+    box.innerHTML='<div class="lb" style="font-weight:700;margin-bottom:2px">'+T('Bebeğin fotoğrafı (isteğe bağlı)','Baby photo (optional)')+'</div><p class="sub" style="font-size:13px;margin:0">'+T('Şimdi ekranındaki halkanın içinde görünür. Fotoğraflar yalnızca bu telefonda saklanır, hiçbir yere gönderilmez ve yedeğe girmez.','Shown inside the ring on the Now screen. Photos stay on this phone only, are never uploaded and are not part of the backup.')+'</p>';
+    KS.forEach(function(k){
+      var v=get(k[0]),r=document.createElement('div');r.className='fotorow';
+      r.innerHTML='<span class="fp"'+(v?' style="background-image:url('+v+')"':'')+'></span><span class="ft">'+k[1]+'</span>';
+      var inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;
+      inp.onchange=function(){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;shrink(f,function(d){if(!d||!put(k[0],d)){var t=document.getElementById('toast');if(t){t.textContent=T('Fotoğraf kaydedilemedi','Could not save the photo');t.hidden=false;setTimeout(function(){t.hidden=true},3000)}return}draw();if(window.sleepRefresh)window.sleepRefresh()})};
+      var b=document.createElement('button');b.type='button';b.className='btn sec small';b.textContent=v?T('Değiştir','Change'):T('Seç','Choose');b.onclick=function(){inp.click()};
+      r.appendChild(inp);r.appendChild(b);
+      if(v){var d=document.createElement('button');d.type='button';d.className='btn sec small';d.textContent=T('Kaldır','Remove');d.onclick=function(){put(k[0],null);draw();if(window.sleepRefresh)window.sleepRefresh()};r.appendChild(d)}
+      box.appendChild(r);
+    });
+  }
+  draw();pc.appendChild(box);
 })();
 </script>
 <script>
