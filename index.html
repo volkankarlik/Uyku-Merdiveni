@@ -322,8 +322,8 @@ header.top>div{min-width:0}
 .themebtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 /* Halka sayacı ve gece süsü */
 .ringw{position:relative;width:min(70vw,248px);aspect-ratio:1;margin:10px auto 6px}
-.ringw svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
-.ringw circle{fill:none;stroke-width:14;stroke-linecap:round}
+.ringw>svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ringw>svg circle{fill:none;stroke-width:14;stroke-linecap:round}
 .ringw .rtrack{stroke:var(--line);opacity:.7}
 .ringw .rwin{stroke:var(--accent);opacity:.3}
 .ringw .rprog{stroke:var(--accent)}
@@ -395,6 +395,7 @@ header.top>div{min-width:0}
 .fotorow .ft{flex:1;min-width:0;font-weight:600;font-size:14px}
 .fotorow .btn{flex:0 0 auto}
 
+.ringw .ringp>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .tabbar [data-tab=ins],.tabbar [data-tab=log]{display:none}
 
 #bellbtn{margin-left:auto}#bellbtn+.themebtn{margin-left:0}
