@@ -133,10 +133,11 @@
     moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
     sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.500 17.5L5 19"/>',
     crib:'<path d="M3 8h18M3 20h18M5 8v12M9 8v12M15 8v12M19 8v12M7 8V5M17 8V5"/>',
-    chart:'<path d="M5 20V11M12 20V4M19 20v-6"/>'
+    chart:'<path d="M5 20V11M12 20V4M19 20v-6"/>',
+    list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'
   };
   function tile(attr,ic,label,main){return '<button type="button" class="tile'+(main?' main':'')+'" '+attr+'><svg viewBox="0 0 24 24" aria-hidden="true">'+TI[ic]+'</svg><span>'+label+'</span></button>'}
-  function tiles(main,extra){return '<div class="tiles">'+main+tile('data-act="nw"','crib',T('Ara uyanma','Brief waking'))+tile('data-tab="ins"','chart',T('Raporlar','Reports'))+'</div>'+(extra||'')}
+  function tiles(main,extra){return '<div class="tiles">'+main+tile('data-act="nw"','crib',T('Ara uyanma','Brief waking'))+tile('data-tab="log"','list',T('Kayıtlar','Log'))+tile('data-tab="ins"','chart',T('Raporlar','Reports'))+'</div>'+(extra||'')}
   /* Halka sayacı: frac 0-1 ilerleme, win=[başlangıç,bitiş] (0-1) uyku penceresi, cls: ''|'open'|'late'|'sleep' */
   function babyPhoto(kind){var u=null,w=null;try{u=localStorage.getItem('uyku-foto-uyanik');w=localStorage.getItem('uyku-foto-uyuyor')}catch(e){}return kind==='sleep'?(w||u):(u||w)}
   function ringHTML(frac,win,cls,kicker,big){
