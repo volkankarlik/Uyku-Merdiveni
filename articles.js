@@ -245,5 +245,5 @@
     host.appendChild(c);
     c.querySelector('#arbtn').onclick = open;
   }
-  card();
+  /* Şimdi sekmesindeki Makaleler kartı kaldırıldı: Menü > Makaleler satırı var. card() işlevi saklı. */
 })();
