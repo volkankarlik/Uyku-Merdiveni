@@ -603,6 +603,13 @@
     if(m==='edit'){saveEdit();return;}
     ts=tsFromInput(sheet.time);
     if(m==='sleep'){
+      /* Açık kalmış önceki uykuyu kapat: yoksa sonsuza dek "devam ediyor" kalır */
+      var stale=records.filter(function(r){return isSleep(r)&&!r.end&&r.start<ts&&ts-r.start<=24*3600e3});
+      stale.forEach(function(r){
+        var wk=records.filter(function(x){return x.kind==='wake'&&x.start>r.start&&x.start<=ts}).sort(function(a,b){return a.start-b.start})[0];
+        updRec(r.id,{end:wk?wk.start:ts});
+      });
+      if(stale.length)toast(T('Önceki açık uyku kaydı kapatıldı','The earlier open sleep entry was closed'));
       addRec({kind:sheet.kind?'night':'nap',start:ts,end:null,support:sheet.support,place:PLACES[sheet.place],cry:sheet.cry,settle:sheet.settle,fade:sheet.fade>0?sheet.fade-1:null,fadeT:sheet.fade>0?sheet.fadeT:null});
     }else if(m==='wake'){
       if(!st.ongoing){closeSheet();return;}

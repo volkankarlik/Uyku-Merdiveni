@@ -15,12 +15,7 @@ function makeCode() {
   for (var i = 0; i < b.length; i++) s += a[b[i] % a.length];
   return s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8, 12);
 }
-// Tire yazılsa da yazılmasa da aynı kod çıkar: abcdefghjkmn -> abcd-efgh-jkmn
-function clean(v) {
-  var raw = String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  var a = raw.replace(/-/g, '');
-  return a.length === 12 ? a.slice(0, 4) + '-' + a.slice(4, 8) + '-' + a.slice(8) : raw;
-}
+function clean(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, ''); }
 function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function toast(t) {
   var el = document.getElementById('toast'); if (!el) return;
@@ -44,7 +39,9 @@ function showSetup() {
   document.getElementById('sy-new').onclick = function () { setCode(makeCode()); location.reload(); };
   document.getElementById('sy-join').onclick = function () {
     var v = clean(document.getElementById('sy-in').value);
-    if (v.replace(/-/g, '').length < 12) { toast('Kod en az 12 karakter olmalı'); return; }
+    if (v.length < 12) { toast('Kod en az 12 karakter olmalı'); return; }
+    if (!/^[abcdefghjkmnpqrstuvwxyz23456789]{12}$/.test(v.replace(/-/g, '')) &&
+        !confirm('Bu kod uygulamanın ürettiği formatta değil, tahmin edilebilir olabilir. Kodu bilen herkes kayıtları görür. Yine de bağlanılsın mı?')) return;
     setCode(v); location.reload();
   };
 }
@@ -103,9 +100,7 @@ function selectCode() {
       orderBy: function (f, dir) {
         return { limit: function (n) {
           return { onSnapshot: function (next, err) {
-            // Okuma kotasını korumak için yalnızca son 90 günü dinle
-            var cutoff = Date.now() - 90 * 86400000;
-            var q = fs.query(colRef, fs.where(f, '>=', cutoff), fs.orderBy(f, dir || 'asc'), fs.limit(n));
+            var q = fs.query(colRef, fs.orderBy(f, dir || 'asc'), fs.limit(n));
             return fs.onSnapshot(q, function (s) {
               showConnected(code, 'ok');
               next({ docs: s.docs.map(function (d) { return { id: d.id, data: function () { return d.data(); } }; }), empty: s.empty });

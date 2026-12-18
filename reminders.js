@@ -7,6 +7,19 @@
   var box = document.getElementById('remind');
   window.sleepRemind = function () {};
   window.sleepIdle = function () {};
+  if (!native && box) {
+    // Web sürümü: Android uygulamasına yönlendiren kart (Menü > Android uygulaması)
+    var wc = document.createElement('section'); wc.className = 'card'; wc.id = 'ratecard';
+    var wh = document.createElement('h2'); wh.style.marginBottom = '8px'; wh.textContent = T('Android uygulaması', 'Android app'); wc.appendChild(wh);
+    var wp = document.createElement('p'); wp.className = 'sub'; wp.style.cssText = 'margin:0 0 10px';
+    wp.textContent = T('Uyku Merdiveni Google Play’de. Uygulamada uyku vakti bildirimleri de çalışır.', 'Sleep Ladder is on Google Play. In the app, sleep-time reminders work too.');
+    wc.appendChild(wp);
+    var wa = document.createElement('a'); wa.className = 'btn'; wa.target = '_blank'; wa.rel = 'noopener';
+    wa.href = 'https://play.google.com/store/apps/details?id=com.yzwebapps.uykumerdiveni';
+    wa.style.cssText = 'display:inline-block;text-decoration:none;text-align:center;padding:12px 22px;line-height:1.3';
+    wa.textContent = T('Google Play’de aç', 'Open on Google Play'); wc.appendChild(wa);
+    box.insertAdjacentElement('afterend', wc);
+  }
   if (!native || !box) return;
 
   var KEY = 'uyku-hatirlat', KPLAN = 'uyku-hat-plan', KLATE = 'uyku-hat-gec', KDISM = 'uyku-hat-gec-x';
@@ -27,6 +40,8 @@
   try { plan = JSON.parse(localStorage.getItem(KPLAN) || '{}') || {}; } catch (e) { plan = {}; }
   function setPlan(items) {
     items.forEach(function (i) { plan[i.id] = i.at; });
+    var nowT = Date.now();
+    Object.keys(plan).forEach(function (k) { if (!(plan[k] > nowT - 7 * 86400000)) delete plan[k]; });
     try { localStorage.setItem(KPLAN, JSON.stringify(plan)); } catch (e) {}
   }
 
@@ -68,13 +83,16 @@
     var key = items.map(function (i) { return i.id + ':' + i.at; }).join('|');
     if (key === lastKey) return;
     lastKey = key;
-    cancelAll().then(function () { lastKey = key; });
-    if (!items.length) return;
-    setPlan(items);
-    ensureChannel().then(function () {
-      return LN.schedule({ notifications: items.map(function (i) {
-        return { id: i.id, title: i.title, body: i.body, channelId: 'uyku', schedule: { at: new Date(i.at), allowWhileIdle: true } };
-      }) });
+    // Önce iptal bitsin, sonra yenileri kurulsun (yavaş cihazda yeni bildirimler iptal edilmesin)
+    cancelAll().then(function () {
+      lastKey = key;
+      if (!items.length) return;
+      setPlan(items);
+      return ensureChannel().then(function () {
+        return LN.schedule({ notifications: items.map(function (i) {
+          return { id: i.id, title: i.title, body: i.body, channelId: 'uyku', schedule: { at: new Date(i.at), allowWhileIdle: true } };
+        }) });
+      });
     }).catch(function () { lastKey = ''; });
   }
   window.sleepRemind = apply;
