@@ -182,6 +182,15 @@
       var ws=st.lastWake+min*60000,we=st.lastWake+max*60000;
       var bedParts=settings.bed.split(':'),bd=new Date(now);bd.setHours(+bedParts[0]||20,+bedParts[1]||0,0,0);
       var night=st.naps>=napsPerDay(a.f)||ws>=new Date(now).setHours(17,45,0,0);
+      /* Gece yatışından önceki son uyku kısa kaldıysa (köprü uykusu) yatış öncesi pencere biraz kısalır */
+      var shortNote='';
+      if(night){
+        var ln=null;records.forEach(function(r){if(r.kind==='nap'&&r.end&&r.end<=t&&(!ln||r.end>ln.end))ln=r});
+        if(ln&&ln.end>=st.lastWake-60000&&(ln.end-ln.start)/60000<45){
+          var m0=Math.max(120,min-30),m1=Math.max(m0+30,max-30);
+          if(m0<min){min=m0;max=m1;ws=st.lastWake+min*60000;we=st.lastWake+max*60000;shortNote=T('Son uyku kısa kaldığı için yatış öncesi pencere 30 dk kısaltıldı.','The last nap was short, so the pre-bedtime window was shortened by 30 min.');}
+        }
+      }
       nx={ws:ws,we:we,night:night,bed:bd.getTime(),n:st.naps+1,who:who()};
       var cls,label;
       if(e<min){cls='';label=T('Henüz erken, {d} sonra pencere açılıyor','Too early, the window opens in {d}',{d:dur(min-e)})}
@@ -193,6 +202,7 @@
       h+='<p class="sub" style="text-align:center">'+T('Son uyanış {t}','Woke up at {t}',{t:hhmm(st.lastWake)})+' · '+T('pencere','window')+' '+dur(min)+'–'+dur(max)+wnote+'</p>';
       h+='<span class="state '+cls+'">'+label+'</span>';
       h+='<p class="next"><b>'+(night?T('Gece yatışı','Bedtime'):T('{n}. gündüz uykusu','Nap {n}',{n:st.naps+1}))+'</b> · '+T('pencere','window')+' '+hhmm(ws)+'–'+hhmm(we)+'</p>';
+      if(night&&shortNote)h+='<p class="sub">'+shortNote+'</p>';
       if(night){
         h+='<p class="sub">'+T('Hedef yatışınız {t}.','Your target bedtime is {t}.',{t:IL.hm(settings.bed)})+(we<bd.getTime()?T(' Pencere bu saatten önce kapanıyor, aşırı yorulmaması için biraz erken yatırabilirsiniz.',' The window closes before that, so you can put your baby down a little early to avoid overtiredness.'):'')+'</p>';
       }
