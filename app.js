@@ -163,6 +163,8 @@
       h+=ringHTML(el/(o.kind==='night'?720:120),null,'sleep',T('Uyuyor','Asleep'),dur(el));
       h+='<p class="sub">'+T('{k}, {t}’te daldı','{k}, fell asleep at {t}',{k:o.kind==='night'?T('Gece uykusu','Night sleep'):T('Gündüz uykusu','Nap'),t:hhmm(o.start)})+'</p>';
       if(o.kind==='nap'&&el>120)h+='<p class="hint">'+T('Gündüz uykusu 2 saati geçti. Akşam yatışı için nazikçe uyandırabilirsiniz.','This nap is over 2 hours. You can gently wake your baby so bedtime is not pushed back.')+'</p>';
+      if(o.kind==='nap'&&el<=120){var nc0=napCap(o.start,now,a,st.naps-1);
+        if(nc0&&nc0.capped)h+='<p class="hint">'+T('Gece yatışı yaklaşıyor. Gece uykusunu korumak için bu uykuyu kısa (köprü uykusu) tutun: en geç {t}’te ({d}) uyandırmayı deneyin.','Bedtime is getting close. To protect night sleep, keep this nap short (a bridge nap): try waking your baby by {t} (about {d}).',{t:hhmm(nc0.wake),d:dur(nc0.len)})+'</p>';}
       if(o.kind==='night')h+='<p class="sub next">'+UykuGuide.night(a.f)+'</p>';
       if(o.kind==='nap'&&settings.chkOn){
         var at=o.start+(settings.chkMin-settings.chkLead)*60000,tt=o.start+settings.chkMin*60000,g=genitive(settings.name);
@@ -415,6 +417,21 @@
     try{history.pushState({pol:1},'')}catch(_){}
     window.addEventListener('popstate',close);
   }
+  /* Gece yatışına yaklaşırken gündüz uykusunu kısaltır: uyku, hedef yatıştan en az bir uyanıklık penceresi (alt sınır) önce bitmeli.
+     Çıktı: {len: önerilen dk, wake: en geç uyanış, capped: normal süreden kısa mı}. 4 ay altında ve yatışa çok yakın uykularda null. */
+  function napCap(start,now,a,idx){
+    if(a.none||a.f<4)return null;
+    var wk=tmin(settings.wake||'07:00'),bd=tmin(settings.bed||'20:00'),cn=napsPerDay(a.f);
+    var pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,base=own?pw.w:windowFor(a.f),w0=base[0]+sh;
+    var sm=UykuGuide.sample(a.f,wk,bd,cn),lens=[];
+    if(sm)sm.rows.forEach(function(r){if(r.b!=null)lens.push(r.b-r.a)});
+    if(!lens.length)lens=[90];
+    var typ=lens[Math.max(0,Math.min(idx,lens.length-1))]||60;
+    var d=new Date(start);d.setHours(Math.floor(bd/60),bd%60,0,0);var bed=d.getTime();
+    if(bed<=start-3600e3||start>bed-20*60000)return null;
+    var cap=(bed-w0*60000-start)/60000,len=Math.max((bed-start)/60000>=120?30:20,Math.min(typ,cap));
+    return {len:len,wake:start+len*60000,capped:len<typ-5,typ:typ};
+  }
   /* Bugünkü gerçek kayıtlara göre günün geri kalanı için öneri: kalan uykular ve gece yatışı */
   function restPlan(now){
     var a=age(now);if(a.none||a.f<4)return null;
@@ -425,11 +442,12 @@
     if(!lens.length)lens=[90];
     var bdt=new Date(now);bdt.setHours(Math.floor(bd/60),bd%60,0,0);var bed=bdt.getTime();
     var cursor,rows=[],done=st.naps;
-    if(st.ongoing){var o=st.ongoing;if(o.kind==='night')return null;cursor=Math.max(t,o.start+(lens[Math.min(done-1,lens.length-1)]||60)*60000);rows.push({k:T('Tahmini uyanış','Expected wake-up'),a:cursor});}
+    if(st.ongoing){var o=st.ongoing;if(o.kind==='night')return null;var oc=napCap(o.start,now,a,done-1);cursor=Math.max(t,o.start+((oc?oc.len:(lens[Math.min(done-1,lens.length-1)]||60)))*60000);rows.push({k:T('Tahmini uyanış','Expected wake-up'),a:cursor});}
     else if(st.lastWake&&st.lastWake>=st.ds-4*3600e3)cursor=st.lastWake;else return null;
     for(var i=0;i<cn-done;i++){
       var idx=done+i,len=lens[Math.min(idx,lens.length-1)]||60,ws=cursor+w[0]*60000,we=cursor+w[1]*60000,mid=Math.max(t,(ws+we)/2);
       rows.push({k:T('{n}. gündüz uykusu','Nap {n}',{n:idx+1}),a:Math.max(ws,t>ws&&t<we?t:ws),b:we,len:len});
+      var nc=napCap(mid,now,a,idx);if(nc)len=nc.len;rows[rows.length-1].len=len;
       cursor=mid+len*60000;
     }
     var bs=cursor+w[0]*60000,be=cursor+w[1]*60000,msg;
