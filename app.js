@@ -17,7 +17,7 @@
   var CRY=[T('Hiç','None'),T('Az','A little'),T('Orta','Moderate'),T('Çok','A lot')];
   var LS='uyku-merdiveni-v1', LSS='uyku-merdiveni-ayar';
   var records=[], dbCol=null, imported=false, pendingDel=null, sheet=null, toastTimer=null;
-  var settings={target:3,bed:'20:00',birth:'',fade:0,shift:0,wake:'07:00',naps:0,winMode:'age',fadeType:'touch',name:'',chkOn:true,chkMin:30,chkLead:5};
+  var settings={target:3,bed:'20:00',birth:'',fade:0,shift:0,wake:'07:00',naps:0,winMode:'age',fadeType:'touch',name:'',due:'',chkOn:true,chkMin:30,chkLead:5};
   function $(id){return document.getElementById(id)}
   try{var s=JSON.parse(localStorage.getItem(LSS)||'null'); if(s) settings=Object.assign(settings,s);}catch(e){}
   try{records=JSON.parse(localStorage.getItem(LS)||'[]');}catch(e){records=[];}
@@ -31,12 +31,15 @@
   function nplural(n,tr,one,many){return T(tr,n===1?one:many,{n:n})}
   function dayKey(ms){var d=new Date(ms);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}
   function parseBirth(v){var p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');if(!p)return null;var d=new Date(+p[1],+p[2]-1,+p[3]);return isNaN(d.getTime())?null:d}
+  /* Erken doğan bebek: beklenen doğum tarihi doğumdan sonraysa yaş ondan itibaren (düzeltilmiş yaş) sayılır */
   function age(now){
-    var b=parseBirth(settings.birth);
+    var b=parseBirth(settings.birth),corr=false;
     if(!b||b.getTime()>now.getTime())return {m:0,d:0,f:NaN,none:true};
+    var du=parseBirth(settings.due);
+    if(du&&du.getTime()>b.getTime()&&du.getTime()-b.getTime()<=150*864e5){corr=true;b=du;if(b.getTime()>now.getTime())return {m:0,d:0,f:0,corr:true,pre:true};}
     var m=(now.getFullYear()-b.getFullYear())*12+now.getMonth()-b.getMonth(), d=now.getDate()-b.getDate();
     if(d<0){m--;d+=new Date(now.getFullYear(),now.getMonth(),0).getDate();}
-    return {m:m,d:d,f:m+d/30};
+    return {m:m,d:d,f:m+d/30,corr:corr};
   }
   function windowFor(f){return UykuGuide.win(f)}
   function napsPerDay(f){return settings.naps>0?settings.naps:UykuGuide.autoNaps(f)}
@@ -151,10 +154,19 @@
   }
 
   /* ---------- render ---------- */
+  /* Uyku gerilemesi sık anılan aylarda kapatılabilir kısa not */
+  var REGP=[[3.5,5,4],[5.5,7,6],[7.5,9.5,8],[11.5,13,12],[17.5,19,18]];
+  function regNote(a){
+    var p=0;REGP.forEach(function(r){if(a.f>=r[0]&&a.f<r[1])p=r[2]});
+    if(!p)return '';
+    var k='';try{k=localStorage.getItem('uyku-gerileme-kapat')||''}catch(e){}
+    if(k===String(p))return '';
+    return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+T('Yaklaşık {p}. ay civarındasınız. Bu dönem uyku gerilemesinin sık anıldığı aylardan biri. Uykular bozulduysa geçici olabilir. Uyutmak için verdiğiniz destekler süreci sıfırlamaz, kendinize yüklenmeyin.','You are around month {p}, one of the ages when sleep regressions are often mentioned. If sleep has gotten worse, it may be temporary. The help you give to get your baby to sleep does not reset progress, so do not blame yourself.',{p:p})+'</p><div class="chips"><button type="button" class="chip" data-act="regread">'+T('Uyku gerilemesi nedir?','What is a sleep regression?')+'</button><button type="button" class="chip" data-act="regclose" data-p="'+p+'">'+T('Gizle','Hide')+'</button></div></div>';
+  }
   function renderStatus(now){
     var chk=null,st=derive(now),a=age(now),pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,w=own?[pw.w[0]+sh,pw.w[1]+sh]:[windowFor(a.f)[0]+sh,windowFor(a.f)[1]+sh],h='',t=now.getTime(),nx=null;
     $('age').textContent=a.none?T('Bebeğinizin doğum tarihini girin','Enter your baby’s birth date'):
-      T('{m} ay {d} gün','{m} mo {d} d',{m:a.m,d:a.d});
+      T('{m} ay {d} gün','{m} mo {d} d',{m:a.m,d:a.d})+(a.corr?' · '+T('düzeltilmiş','corrected'):'');
     var wnote=(own?T(' (bebeğinize göre)',' (by your baby)'):'')+(sh?T(' ({s} dk ayarlı)',' ({s} min adjusted)',{s:sgn(sh)}):'');
     var NOW=T('Şimdi','Now');
     if(st.ongoing){
@@ -209,10 +221,12 @@
       h+='<details class="winset"><summary>'+T('Pencereyi ayarla','Adjust the window')+'</summary><div class="shiftrow"><span class="sub">'+T('Pencere','Window')+'</span><button type="button" class="chip" data-act="winmode" data-val="age" aria-pressed="'+(!own)+'">'+T('Aya göre','By month')+'</button><button type="button" class="chip" data-act="winmode" data-val="own" aria-pressed="'+own+'">'+T('Bebeğime göre','By my baby')+'</button></div><div class="shiftrow"><span class="sub">'+T('Bebeğimin uykusu','My baby gets sleepy')+'</span><button type="button" class="chip" data-act="shiftdown">'+T('Daha erken geliyor','Earlier')+'</button><button type="button" class="chip" data-act="shiftreset" aria-pressed="'+(!sh)+'">'+T('Aynı','Same')+'</button><button type="button" class="chip" data-act="shiftup">'+T('Daha geç geliyor','Later')+'</button></div></details>';
       h+=tiles(tile('data-act="sleep"','moon',T('Uykuya geç','Fell asleep'),1),'<button type="button" class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button>');h+='</div>';
     }
-    if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div></div>'+h;
-    var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';
+    if(!a.none)h+=regNote(a);
+    if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div><details id="due-wrap" style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:600;min-height:32px">'+T('Erken mi doğdu? (37. haftadan önce)','Born early? (before 37 weeks)')+'</summary><p class="sub" style="font-size:13px;margin:6px 0 8px">'+T('Beklenen doğum tarihini girin. Yaş ve uyku penceresi bu tarihten itibaren hesaplanır. Boş bırakabilirsiniz.','Enter the due date. Age and sleep windows are counted from it. You can leave it empty.')+'</p><input id="due-top" type="date" aria-label="'+T('Beklenen doğum tarihi','Due date')+'"></details></div>'+h;
+    var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';var dtw=document.getElementById('due-top'),dkeep=dtw?dtw.value:'',dopen=!!(document.getElementById('due-wrap')||{}).open;
     $('status').innerHTML=h;
     bt=document.getElementById('birth-top');if(bt&&keep)bt.value=keep;
+    dtw=document.getElementById('due-top');if(dtw&&dkeep)dtw.value=dkeep;var dw=document.getElementById('due-wrap');if(dw&&dopen)dw.open=true;
     try{if(window.sleepRemind)window.sleepRemind(nx);if(window.sleepCheck)window.sleepCheck(chk);}catch(e){}
     try{
       var lastRec=0;records.forEach(function(r){lastRec=Math.max(lastRec,r.end||0,r.start||0)});
@@ -657,7 +671,12 @@
     var act=b.getAttribute('data-act');
     if(act==='lang'){IL.setPref(b.getAttribute('data-val'));return;}
     if(act==='sleep'||act==='wake'||act==='nw'||act==='marker'){pendingDel=null;openSheet(act);return;}
-    if(act==='savebirth'){var bv=($('birth-top')||{}).value;if(!parseBirth(bv)||parseBirth(bv).getTime()>Date.now()){toast(T('Geçerli bir doğum tarihi seçin','Choose a valid birth date'));return;}settings.birth=bv;saveSettings();$('birth').value=bv;render();return;}
+    if(act==='regread'){if(window.sleepArticles)window.sleepArticles('gerileme');return;}
+    if(act==='regclose'){try{localStorage.setItem('uyku-gerileme-kapat',b.getAttribute('data-p')||'')}catch(e){}renderStatus(new Date());return;}
+    if(act==='dueclear'){settings.due='';saveSettings();$('due').value='';render();return;}
+    if(act==='savebirth'){var bv=($('birth-top')||{}).value;if(!parseBirth(bv)||parseBirth(bv).getTime()>Date.now()){toast(T('Geçerli bir doğum tarihi seçin','Choose a valid birth date'));return;}var dv=($('due-top')||{}).value||'',pdv=parseBirth(dv);
+      if(dv&&(!pdv||pdv.getTime()<=parseBirth(bv).getTime()||pdv.getTime()-parseBirth(bv).getTime()>150*864e5)){toast(T('Beklenen doğum tarihi, doğum tarihinden sonra (en fazla 5 ay) olmalı','The due date must be after the birth date (within 5 months)'));return;}
+      settings.birth=bv;settings.due=dv;saveSettings();$('birth').value=bv;$('due').value=dv;render();return;}
     if(act==='shiftdown'||act==='shiftup'||act==='shiftreset'){settings.shift=act==='shiftreset'?0:Math.max(-60,Math.min(60,(settings.shift||0)+(act==='shiftdown'?-15:15)));saveSettings();renderStatus(new Date());toast(settings.shift?T('Pencere {s} dk kaydırıldı','Window shifted {s} min',{s:sgn(settings.shift)}):T('Pencere normale döndü','Window back to normal'));return;}
     if(act==='winmode'){settings.winMode=b.getAttribute('data-val');saveSettings();var pw2=personalWindow(age(new Date()).f,new Date());renderStatus(new Date());toast(settings.winMode==='own'&&!pw2.personal?T('Yeterli kayıt yok (en az 4 gündüz uykusu), şimdilik aya göre','Not enough entries (at least 4 naps), using the month-based window for now'):(settings.winMode==='own'?T('Bebeğinizin uykularına göre','Based on your baby’s naps'):T('Aya göre','By month')));return;}
     if(act==='chkmin'){settings.chkMin=Math.max(10,Math.min(90,settings.chkMin+(+b.getAttribute('data-val'))));if(settings.chkMin-settings.chkLead<5)settings.chkLead=Math.max(3,Math.min(settings.chkLead,settings.chkMin-5));saveSettings();renderChk();renderStatus(new Date());return;}
@@ -700,6 +719,11 @@
     if(ev.target.id==='f-end'&&sheet)sheet.endTime=ev.target.value;
     if(ev.target.id==='f-date'&&sheet)sheet.date=ev.target.value;
     if(ev.target.id==='birth'){var nb=ev.target.value;if(parseBirth(nb)&&parseBirth(nb).getTime()<=Date.now()){settings.birth=nb;saveSettings();render();}else if(nb){toast(T('Geçerli bir doğum tarihi seçin','Choose a valid birth date'));}return;}
+    if(ev.target.id==='due'){var nd=ev.target.value,bb=parseBirth(settings.birth),dd=parseBirth(nd);
+      if(!nd){settings.due='';saveSettings();render();return;}
+      if(!bb){toast(T('Önce doğum tarihini girin','Enter the birth date first'));ev.target.value='';return;}
+      if(!dd||dd.getTime()<=bb.getTime()||dd.getTime()-bb.getTime()>150*864e5){toast(T('Beklenen doğum tarihi, doğum tarihinden sonra (en fazla 5 ay) olmalı','The due date must be after the birth date (within 5 months)'));ev.target.value=settings.due||'';return;}
+      settings.due=nd;saveSettings();render();return;}
     if(ev.target.id==='bname'){settings.name=(ev.target.value||'').trim();saveSettings();renderChk();renderStatus(new Date());return;}
     if(ev.target.id==='chk-on'){settings.chkOn=ev.target.checked;saveSettings();renderStatus(new Date());return;}
     if(ev.target.id==='wake-in'){settings.wake=ev.target.value||'07:00';saveSettings();renderSample(new Date());return;}
@@ -712,7 +736,7 @@
   // ---- Yedekle / Geri yükle ----
   var BK_KINDS=['nap','night','nw','wake'];
   var BK_KEYS=['kind','start','end','support','place','cry','settle','fade','fadeT','created'];
-  var BK_SET=['target','bed','birth','fade','shift','wake','naps','winMode','fadeType','name','chkOn','chkMin','chkLead'];
+  var BK_SET=['target','bed','birth','fade','shift','wake','naps','winMode','fadeType','name','due','chkOn','chkMin','chkLead'];
   function bkNum(v,min,max){return typeof v==='number'&&isFinite(v)&&v>=min&&v<=max}
   function bkClean(r){
     if(!r||typeof r!=='object'||BK_KINDS.indexOf(r.kind)<0||!bkNum(r.start,1.6e12,4.1e12))return null;
@@ -802,7 +826,7 @@
   }
   initBackup();
 
-  $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('bname').value=settings.name||'';
+  $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('due').value=settings.due||'';$('bname').value=settings.name||'';
   renderLang();
   render();
   window.sleepPlan=function(){try{renderSample(new Date())}catch(e){}};

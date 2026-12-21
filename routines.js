@@ -99,9 +99,11 @@
 
   function ageGroup() {
     var b = null;
-    try { b = (JSON.parse(lget('uyku-merdiveni-ayar') || '{}') || {}).birth; } catch (e) {}
+    var du = null;
+    try { var o = JSON.parse(lget('uyku-merdiveni-ayar') || '{}') || {}; b = o.birth; du = o.due; } catch (e) {}
     if (!b) return -1;
     var d = new Date(b + 'T00:00:00'), n = new Date();
+    if (du) { var dd = new Date(du + 'T00:00:00'); if (dd > d && dd - d <= 150 * 864e5) d = dd; }
     if (isNaN(d.getTime()) || d > n) return -1;
     var m = (n.getFullYear() - d.getFullYear()) * 12 + n.getMonth() - d.getMonth() - (n.getDate() < d.getDate() ? 1 : 0);
     return m < 4 ? 0 : m < 7 ? 1 : m < 12 ? 2 : 3;

@@ -158,6 +158,8 @@
       var s = JSON.parse(localStorage.getItem(LSS) || 'null'), p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s && s.birth || '');
       if (!p) return -1;
       var b = new Date(+p[1], +p[2] - 1, +p[3]), n = new Date();
+      var q = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s && s.due || '');
+      if (q) { var du = new Date(+q[1], +q[2] - 1, +q[3]); if (du > b && du - b <= 150 * 864e5) b = du; }
       if (b > n) return -1;
       var m = (n.getFullYear() - b.getFullYear()) * 12 + n.getMonth() - b.getMonth();
       if (n.getDate() < b.getDate()) m--;
@@ -218,7 +220,7 @@
   }
   var pushed = 0;
   function push() { if (!pushed) { try { history.pushState({ ar: 1 }, ''); pushed = 1; } catch (e) {} } }
-  function open() {
+  function open(id) {
     ensureCss(); if (ov) ov.remove();
     ov = document.createElement('div'); ov.id = 'arov'; ov.setAttribute('role', 'dialog');
     ov.innerHTML = '<div class="arbar"><button type="button" id="arback">← ' + T('Geri', 'Back') + '</button><span id="artitle"></span></div><div class="arbody" id="arbody"></div>';
@@ -233,6 +235,7 @@
       else if (b.hasAttribute('data-a')) showArt(b.getAttribute('data-a'));
     });
     showList();
+    if (typeof id === 'string') showArt(id);
   }
   window.sleepArticles = open;
 

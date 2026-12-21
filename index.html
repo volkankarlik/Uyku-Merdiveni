@@ -61,6 +61,7 @@ img{max-width:100%}
 #stage h2{margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:17px}
 #stage ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 #stage .nap{margin:0;font-weight:600}
+.regnote{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:16px;padding:14px 16px;margin:14px 0}
 </style>
 <title>Uyku Merdiveni</title>
 <style>
@@ -497,6 +498,12 @@ header.top>div{min-width:0}
           <label for="birth">Bebeğin doğum tarihi</label>
           <input id="birth" type="date">
           <p class="sub" style="font-size:13px">Uyku penceresi yaşa göre değişir. Bu bilgi yalnızca bu telefonda saklanır, eşinizin telefonunda da girin.</p>
+        </div>
+        <div class="field" style="margin:16px 0 0">
+          <label for="due">Beklenen doğum tarihi (erken doğduysa)</label>
+          <input id="due" type="date">
+          <p class="sub" style="font-size:13px">Bebeğiniz 37. haftadan önce doğduysa girin. Yaş, uyku penceresi ve gündüz uyku sayısı bu tarihten itibaren (düzeltilmiş yaş) hesaplanır. Zamanında doğduysa boş bırakın. Uyku konusunda doktorunuzun önerisi önceliklidir.</p>
+          <button type="button" class="btn sec small" data-act="dueclear">Temizle</button>
         </div>
         <div class="field" style="margin:16px 0 0">
           <label for="bname">Bebeğin adı</label>
