@@ -151,6 +151,7 @@
       h += '</div><div class="rt-act"><button type="button" class="btn sec" data-ra="next">' + T('Başka öner', 'Suggest another') + '</button>' +
         '<button type="button" class="btn" data-ra="' + (saved ? 'unsave' : 'save') + '">' + (saved ? T('Seçimi kaldır', 'Remove pick') : T('Bunu seç', 'Use this one')) + '</button></div>';
     }
+    if (S.kind === 'night') h += '<button type="button" class="btn sec" data-ra="dress" style="width:100%;margin-top:12px">' + T('Ne giydirelim?', 'What to dress baby in') + '</button>';
     h += '<p class="rt-safe">' + T('Güvenli uyku: bebeği sırtüstü, sert ve boş bir yatakta (yastık, battaniye, oyuncak olmadan) yatırın. Rutinde ekran kullanmayın. Her bebek farklıdır, uymayan adımı atlayabilirsiniz.', 'Safe sleep: place baby on their back on a firm, empty cot surface (no pillow, blanket or toys). Avoid screens in the routine. Every baby is different, skip any step that does not suit yours.') + '</p>';
     body.innerHTML = h;
   }
@@ -210,6 +211,7 @@
     var k = b.getAttribute('data-rk'), g = b.getAttribute('data-rg'), a = b.getAttribute('data-ra');
     if (k) { S.kind = k; S.seen = []; S.cur = null; pick(false); draw(); return; }
     if (g != null) { S.g = +g; S.seen = []; S.cur = null; pick(false); draw(); return; }
+    if (a === 'dress') { close(false); setTimeout(function () { if (window.sleepDress) window.sleepDress.open(); }, 160); return; }
     if (a === 'next') { pick(true); draw(); return; }
     if (a === 'save' && S.cur) { var s = sel(); s[S.kind + S.g] = S.cur[0]; lset(KSEL, JSON.stringify(s)); draw(); return; }
     if (a === 'unsave') { var s2 = sel(); delete s2[S.kind + S.g]; lset(KSEL, JSON.stringify(s2)); draw(); return; }

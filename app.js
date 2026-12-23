@@ -163,6 +163,15 @@
     if(k===String(p))return '';
     return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+T('Yaklaşık {p}. ay civarındasınız. Bu dönem uyku gerilemesinin sık anıldığı aylardan biri. Uykular bozulduysa geçici olabilir. Uyutmak için verdiğiniz destekler süreci sıfırlamaz, kendinize yüklenmeyin.','You are around month {p}, one of the ages when sleep regressions are often mentioned. If sleep has gotten worse, it may be temporary. The help you give to get your baby to sleep does not reset progress, so do not blame yourself.',{p:p})+'</p><div class="chips"><button type="button" class="chip" data-act="regread">'+T('Uyku gerilemesi nedir?','What is a sleep regression?')+'</button><button type="button" class="chip" data-act="regclose" data-p="'+p+'">'+T('Gizle','Hide')+'</button></div></div>';
   }
+  /* ---------- Akşam: "Ne giydirelim?" kısayolu (yatıştan 90 dk önce, o gün kapatılabilir) ---------- */
+  function dressNote(a,now,st){
+    if(a.none||st.ongoing)return '';
+    var bed=tmin(settings.bed||'20:00'),cur=now.getHours()*60+now.getMinutes();
+    if(cur<bed-90||cur>bed+30)return '';
+    var day=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate(),k='';try{k=localStorage.getItem('uyku-giy-kapat')||''}catch(e){}
+    if(k===day)return '';
+    return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+T('Akşam yaklaşıyor. Oda sıcaklığına göre bu gece ne giydireceğinize bakabilirsiniz.','Evening is coming. Check what to dress your baby in for tonight based on the room temperature.')+'</p><div class="chips"><button type="button" class="chip" data-act="dressopen">'+T('Ne giydirelim?','What to dress baby in')+'</button><button type="button" class="chip" data-act="dressclose" data-d="'+day+'">'+T('Gizle','Hide')+'</button></div></div>';
+  }
   /* ---------- Akıllı koç: kayıtlardan tek, kapatılabilir öneri ---------- */
   function coachClosed(){try{return JSON.parse(localStorage.getItem('uyku-koc-kapat')||'{}')||{}}catch(e){return {}}}
   function coachHTML(id,text){
@@ -259,7 +268,7 @@
       h+='<details class="winset"><summary>'+T('Pencereyi ayarla','Adjust the window')+'</summary><div class="shiftrow"><span class="sub">'+T('Pencere','Window')+'</span><button type="button" class="chip" data-act="winmode" data-val="age" aria-pressed="'+(!own)+'">'+T('Aya göre','By month')+'</button><button type="button" class="chip" data-act="winmode" data-val="own" aria-pressed="'+own+'">'+T('Bebeğime göre','By my baby')+'</button></div><div class="shiftrow"><span class="sub">'+T('Bebeğimin uykusu','My baby gets sleepy')+'</span><button type="button" class="chip" data-act="shiftdown">'+T('Daha erken geliyor','Earlier')+'</button><button type="button" class="chip" data-act="shiftreset" aria-pressed="'+(!sh)+'">'+T('Aynı','Same')+'</button><button type="button" class="chip" data-act="shiftup">'+T('Daha geç geliyor','Later')+'</button></div></details>';
       h+=tiles(tile('data-act="sleep"','moon',T('Uykuya geç','Fell asleep'),1),'<button type="button" class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button>');h+='</div>';
     }
-    if(!a.none)h+=(regNote(a)||coachNote(a,now,st));
+    if(!a.none)h+=(dressNote(a,now,st)||regNote(a)||coachNote(a,now,st));
     if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div><details id="due-wrap" style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:600;min-height:32px">'+T('Erken mi doğdu? (37. haftadan önce)','Born early? (before 37 weeks)')+'</summary><p class="sub" style="font-size:13px;margin:6px 0 8px">'+T('Beklenen doğum tarihini girin. Yaş ve uyku penceresi bu tarihten itibaren hesaplanır. Boş bırakabilirsiniz.','Enter the due date. Age and sleep windows are counted from it. You can leave it empty.')+'</p><input id="due-top" type="date" aria-label="'+T('Beklenen doğum tarihi','Due date')+'"></details></div>'+h;
     var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';var dtw=document.getElementById('due-top'),dkeep=dtw?dtw.value:'',dopen=!!(document.getElementById('due-wrap')||{}).open;
     $('status').innerHTML=h;
@@ -710,6 +719,8 @@
     if(act==='lang'){IL.setPref(b.getAttribute('data-val'));return;}
     if(act==='sleep'||act==='wake'||act==='nw'||act==='marker'){pendingDel=null;openSheet(act);return;}
     if(act==='coachclose'){var cc=coachClosed();cc[b.getAttribute('data-id')]=Date.now();try{localStorage.setItem('uyku-koc-kapat',JSON.stringify(cc))}catch(e){}renderStatus(new Date());return;}
+    if(act==='dressopen'){if(window.sleepDress)window.sleepDress.open();return;}
+    if(act==='dressclose'){try{localStorage.setItem('uyku-giy-kapat',b.getAttribute('data-d')||'')}catch(e){}renderStatus(new Date());return;}
     if(act==='regread'){if(window.sleepArticles)window.sleepArticles('gerileme');return;}
     if(act==='regclose'){try{localStorage.setItem('uyku-gerileme-kapat',b.getAttribute('data-p')||'')}catch(e){}renderStatus(new Date());return;}
     if(act==='dueclear'){settings.due='';saveSettings();$('due').value='';render();return;}
