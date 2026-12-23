@@ -163,6 +163,44 @@
     if(k===String(p))return '';
     return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+T('Yaklaşık {p}. ay civarındasınız. Bu dönem uyku gerilemesinin sık anıldığı aylardan biri. Uykular bozulduysa geçici olabilir. Uyutmak için verdiğiniz destekler süreci sıfırlamaz, kendinize yüklenmeyin.','You are around month {p}, one of the ages when sleep regressions are often mentioned. If sleep has gotten worse, it may be temporary. The help you give to get your baby to sleep does not reset progress, so do not blame yourself.',{p:p})+'</p><div class="chips"><button type="button" class="chip" data-act="regread">'+T('Uyku gerilemesi nedir?','What is a sleep regression?')+'</button><button type="button" class="chip" data-act="regclose" data-p="'+p+'">'+T('Gizle','Hide')+'</button></div></div>';
   }
+  /* ---------- Akıllı koç: kayıtlardan tek, kapatılabilir öneri ---------- */
+  function coachClosed(){try{return JSON.parse(localStorage.getItem('uyku-koc-kapat')||'{}')||{}}catch(e){return {}}}
+  function coachHTML(id,text){
+    return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+text+'</p><div class="chips"><button type="button" class="chip" data-act="coachclose" data-id="'+id+'">'+T('Tamam, gizle','Got it, hide')+'</button></div></div>';
+  }
+  function coachNote(a,now,st){
+    if(a.none||a.f<4||st.ongoing)return '';
+    var t=now.getTime(),closed=coachClosed(),bed=tmin(settings.bed||'20:00'),i;
+    var bd=new Date(now);bd.setHours(Math.floor(bed/60),bed%60,0,0);var toBed=(bd.getTime()-t)/60000;
+    /* 1) Kısa gündüz uykusu: yatışa 3 saatten fazla varken, uykudan sonraki 2 saat içinde */
+    var ln=null;records.forEach(function(r){if(r.kind==='nap'&&r.end&&r.end<=t&&(!ln||r.end>ln.end))ln=r});
+    if(ln&&toBed>180){var dm=(ln.end-ln.start)/60000;
+      if(dm>=10&&dm<45&&t-ln.end<=120*60000&&!closed['nap-'+ln.end])
+        return coachHTML('nap-'+ln.end,T('Son uyku kısa kaldı ({d}). Bir sonraki uyanıklık süresini pencerenin alt sınırına yakın tutmayı deneyin, uykulu işaretlerine bakın.','The last nap was short ({d}). Try keeping the next wake window near the lower end and watch for sleepy cues.',{d:dur(dm)}));}
+    /* 2) Yatış kayması: son 3 gece hedeften en az 45 dk geç */
+    var nights=records.filter(function(r){return r.kind==='night'}).sort(function(x,y){return y.start-x.start}),pick=[];
+    nights.forEach(function(r){if(pick.length<3&&(!pick.length||pick[pick.length-1].start-r.start>=10*3600e3))pick.push(r)});
+    if(pick.length===3){
+      var lates=pick.map(function(r){var d=new Date(r.start),m=d.getHours()*60+d.getMinutes();if(d.getHours()<5)m+=1440;return m-bed});
+      var ok=lates.every(function(v){return v>=45&&v<=300});
+      var id='drift-'+dayKey(pick[0].start);
+      if(ok&&!closed[id]){var av=Math.round(lates.reduce(function(x,y){return x+y},0)/3);
+        return coachHTML(id,T('Son 3 gecedir yatış hedefinizden ortalama {d} geç. Son gündüz uykusunu biraz erken bitirmeyi ya da yatış rutinini 15 dk erken başlatmayı deneyebilirsiniz.','Bedtime has been about {d} later than your target for the last 3 nights. You could end the last nap a little earlier or start the bedtime routine 15 min sooner.',{d:dur(av)}));}
+    }
+    /* 6) İlerleme: son 5 günde dalma süresi önceki 5 güne göre belirgin kısaldı */
+    var D5=5*864e5,cur=[],prev=[];
+    records.forEach(function(r){if(isSleep(r)&&typeof r.settle==='number'&&isFinite(r.settle)){if(r.start>t-D5)cur.push(r.settle);else if(r.start>t-2*D5)prev.push(r.settle)}});
+    if(cur.length>=3&&prev.length>=3){
+      var ac=cur.reduce(function(x,y){return x+y},0)/cur.length,ap=prev.reduce(function(x,y){return x+y},0)/prev.length,pid='ilerle-'+Math.floor(t/D5);
+      if(ap-ac>=3&&ac<=ap*0.75&&!closed[pid])
+        return coachHTML(pid,T('Son 5 günde uykuya dalma süresi ortalama {b} dk’dan {a} dk’ya indi. Emeğiniz işe yarıyor, devam edin.','Over the last 5 days the time to fall asleep dropped from about {b} min to {a} min. Your effort is paying off, keep going.',{a:Math.round(ac),b:Math.round(ap)}));
+    }
+    /* 8) Ay geçişi: yeni ayın ilk haftasında */
+    if(a.m>=4&&a.d<=6){var mid='ay-'+a.m+(a.corr?'c':'');
+      if(!closed[mid]){var w=windowFor(a.f),nn=napsPerDay(a.f);
+        return coachHTML(mid,T('{m} aylık oldunuz. Bu ay için genel öneri: günde yaklaşık {n} gündüz uykusu, uyanıklık penceresi {w}. Geçiş dönemlerinde kısa süreli sapmalar normaldir.','Your baby is now {m} months old. General guide for this age: about {n} naps a day, wake windows of {w}. Short bumps are normal during transitions.',{m:a.m,n:nn,w:dur(w[0])+'–'+dur(w[1])}));}}
+    return '';
+  }
   function renderStatus(now){
     var chk=null,st=derive(now),a=age(now),pw=personalWindow(a.f,now),own=settings.winMode==='own'&&pw.personal,sh=settings.shift||0,w=own?[pw.w[0]+sh,pw.w[1]+sh]:[windowFor(a.f)[0]+sh,windowFor(a.f)[1]+sh],h='',t=now.getTime(),nx=null;
     $('age').textContent=a.none?T('Bebeğinizin doğum tarihini girin','Enter your baby’s birth date'):
@@ -221,7 +259,7 @@
       h+='<details class="winset"><summary>'+T('Pencereyi ayarla','Adjust the window')+'</summary><div class="shiftrow"><span class="sub">'+T('Pencere','Window')+'</span><button type="button" class="chip" data-act="winmode" data-val="age" aria-pressed="'+(!own)+'">'+T('Aya göre','By month')+'</button><button type="button" class="chip" data-act="winmode" data-val="own" aria-pressed="'+own+'">'+T('Bebeğime göre','By my baby')+'</button></div><div class="shiftrow"><span class="sub">'+T('Bebeğimin uykusu','My baby gets sleepy')+'</span><button type="button" class="chip" data-act="shiftdown">'+T('Daha erken geliyor','Earlier')+'</button><button type="button" class="chip" data-act="shiftreset" aria-pressed="'+(!sh)+'">'+T('Aynı','Same')+'</button><button type="button" class="chip" data-act="shiftup">'+T('Daha geç geliyor','Later')+'</button></div></details>';
       h+=tiles(tile('data-act="sleep"','moon',T('Uykuya geç','Fell asleep'),1),'<button type="button" class="btn sec small" data-act="marker">'+T('Uyanıklığı işle','Log wake-up')+'</button>');h+='</div>';
     }
-    if(!a.none)h+=regNote(a);
+    if(!a.none)h+=(regNote(a)||coachNote(a,now,st));
     if(a.none)h='<div class="card"><h2 style="margin-bottom:8px">'+T('Önce doğum tarihi','Birth date first')+'</h2><p class="sub" style="margin:0 0 10px">'+T('Uyku penceresi ve gündüz uyku sayısı bebeğin yaşına göre hesaplanır.','The sleep window and number of naps depend on your baby’s age.')+'</p><div class="actions" style="margin-top:0"><input id="birth-top" type="date" aria-label="'+T('Doğum tarihi','Birth date')+'" max="'+new Date().toISOString().slice(0,10)+'"><button class="btn" data-act="savebirth">'+T('Kaydet','Save')+'</button></div><details id="due-wrap" style="margin-top:12px;text-align:left"><summary style="cursor:pointer;font-weight:600;min-height:32px">'+T('Erken mi doğdu? (37. haftadan önce)','Born early? (before 37 weeks)')+'</summary><p class="sub" style="font-size:13px;margin:6px 0 8px">'+T('Beklenen doğum tarihini girin. Yaş ve uyku penceresi bu tarihten itibaren hesaplanır. Boş bırakabilirsiniz.','Enter the due date. Age and sleep windows are counted from it. You can leave it empty.')+'</p><input id="due-top" type="date" aria-label="'+T('Beklenen doğum tarihi','Due date')+'"></details></div>'+h;
     var bt=document.getElementById('birth-top');var keep=bt?bt.value:'';var dtw=document.getElementById('due-top'),dkeep=dtw?dtw.value:'',dopen=!!(document.getElementById('due-wrap')||{}).open;
     $('status').innerHTML=h;
@@ -671,6 +709,7 @@
     var act=b.getAttribute('data-act');
     if(act==='lang'){IL.setPref(b.getAttribute('data-val'));return;}
     if(act==='sleep'||act==='wake'||act==='nw'||act==='marker'){pendingDel=null;openSheet(act);return;}
+    if(act==='coachclose'){var cc=coachClosed();cc[b.getAttribute('data-id')]=Date.now();try{localStorage.setItem('uyku-koc-kapat',JSON.stringify(cc))}catch(e){}renderStatus(new Date());return;}
     if(act==='regread'){if(window.sleepArticles)window.sleepArticles('gerileme');return;}
     if(act==='regclose'){try{localStorage.setItem('uyku-gerileme-kapat',b.getAttribute('data-p')||'')}catch(e){}renderStatus(new Date());return;}
     if(act==='dueclear'){settings.due='';saveSettings();$('due').value='';render();return;}
