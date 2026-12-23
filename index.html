@@ -423,9 +423,29 @@ header.top>div{min-width:0}
 #setmenu .mch{flex:0 0 auto;color:var(--muted);font-size:20px}
 
 #themecard h2{margin-bottom:12px}
+
+/* Mikro animasyonlar */
+.btn:active,.chip:active,.tabbar button:active{transform:scale(.96)}
+.tabbar button{transition:transform .12s ease,color .2s ease}
+.chip{transition:transform .12s ease,background .2s ease}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes popin{0%{opacity:0;transform:scale(.88)}60%{opacity:1;transform:scale(1.03)}100%{transform:none}}
+@keyframes moonb{0%,100%{opacity:1}50%{opacity:.72}}
+@keyframes cele{0%{box-shadow:0 0 0 0 var(--glow)}50%{box-shadow:0 0 0 8px transparent,0 0 22px 2px var(--glow)}100%{box-shadow:0 0 0 0 transparent}}
+body.boot #status>.card{animation:rise .5s ease both}
+body.boot .ringw{animation:popin .6s .1s ease both}
+body.boot .tile{animation:rise .45s ease both}
+body.boot .tile:nth-child(2){animation-delay:.05s}
+body.boot .tile:nth-child(3){animation-delay:.1s}
+body.boot .tile:nth-child(4){animation-delay:.15s}
+body.boot .regnote{animation:rise .5s .15s ease both}
+.regnote.cele{animation:cele 2.2s ease 2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #status>.card::after{animation:moonb 6s ease-in-out infinite}}
+:root[data-theme="dark"] #status>.card::after{animation:moonb 6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="boot">
 
 <div class="wrap">
   <header class="top">
@@ -754,5 +774,6 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   t.insertBefore(b,t.firstChild)});
 })();
 </script>
+<script>setTimeout(function(){document.body.classList.remove("boot")},1000)</script>
 </body>
 </html>

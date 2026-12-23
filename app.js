@@ -166,7 +166,7 @@
   /* ---------- Akıllı koç: kayıtlardan tek, kapatılabilir öneri ---------- */
   function coachClosed(){try{return JSON.parse(localStorage.getItem('uyku-koc-kapat')||'{}')||{}}catch(e){return {}}}
   function coachHTML(id,text){
-    return '<div class="regnote"><p class="sub" style="margin:0 0 10px;text-align:left">'+text+'</p><div class="chips"><button type="button" class="chip" data-act="coachclose" data-id="'+id+'">'+T('Tamam, gizle','Got it, hide')+'</button></div></div>';
+    var ce=/^ilerle-/.test(id);return '<div class="regnote'+(ce?' cele':'')+'"><p class="sub" style="margin:0 0 10px;text-align:left">'+(ce?'✨ ':'')+text+'</p><div class="chips"><button type="button" class="chip" data-act="coachclose" data-id="'+id+'">'+T('Tamam, gizle','Got it, hide')+'</button></div></div>';
   }
   function coachNote(a,now,st){
     if(a.none||a.f<4||st.ongoing)return '';
