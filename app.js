@@ -879,6 +879,17 @@
   $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('due').value=settings.due||'';$('bname').value=settings.name||'';
   renderLang();
   render();
+  /* Uygulama simgesine uzun basma kısayolları (Android) ve ?quick=sleep|wake bağlantısı: ilgili kayıt penceresini açar */
+  var lastQ={a:'',t:0};
+  window.uykuQuick=function(act){
+    if(act!=='sleep'&&act!=='wake')return true;
+    var n=Date.now();if(lastQ.a===act&&n-lastQ.t<8000)return true;
+    lastQ={a:act,t:n};
+    if(!settings.birth)return true;
+    try{if(sheet)closeSheet();pendingDel=null;openSheet(act);}catch(e){return false}
+    return true;
+  };
+  try{var qm=/[?&]quick=(sleep|wake)\b/.exec(location.search);if(qm)setTimeout(function(){window.uykuQuick(qm[1])},600)}catch(e){}
   window.sleepPlan=function(){try{renderSample(new Date())}catch(e){}};
   window.sleepRefresh=function(){try{renderStatus(new Date())}catch(e){}};
   setInterval(function(){if(!sheet){var n=new Date();renderStatus(n);renderSummary(n);}},30000);

@@ -19,11 +19,17 @@
     wa.style.cssText = 'display:inline-block;text-decoration:none;text-align:center;padding:12px 22px;line-height:1.3';
     wa.textContent = T('Google Play’de aç', 'Open on Google Play'); wc.appendChild(wa);
     box.insertAdjacentElement('afterend', wc);
+    // Web'de bildirim ayarı yok: neden görünmediğini açıkla
+    box.hidden = false; box.textContent = '';
+    var bh = document.createElement('h2'); bh.style.marginBottom = '8px'; bh.textContent = T('Hatırlatıcılar', 'Reminders'); box.appendChild(bh);
+    var bp = document.createElement('p'); bp.className = 'sub'; bp.style.cssText = 'margin:0';
+    bp.textContent = T('Uyku vakti ve “uzun süredir kayıt girilmedi” bildirimleri ve ayarları yalnızca Android uygulamasında çalışır. Web sürümünde görünmez.', 'Sleep-time and “nothing logged for a while” notifications and their settings only work in the Android app. They are not available on the web version.');
+    box.appendChild(bp);
   }
   if (!native || !box) return;
 
   var KEY = 'uyku-hatirlat', KPLAN = 'uyku-hat-plan', KLATE = 'uyku-hat-gec', KDISM = 'uyku-hat-gec-x';
-  var cfg = { on: true, before: 10, closing: true, bedBefore: 30, idle: true, idleH: 6 };
+  var cfg = { on: true, before: 10, closing: true, bedBefore: 30, idle: true, idleH: 6, dream: { on: false, times: ['23:00'] } };
   try { var s = JSON.parse(localStorage.getItem(KEY)); if (s) for (var k in s) cfg[k] = s[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
   function lget(k) { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } }
@@ -242,6 +248,69 @@
     });
   }
 
+  /* ---------- Rüya beslemesi alarmı: annenin seçtiği saatlerde her gün tekrarlanan bildirim (kimlik 21-23) ---------- */
+  var DREAM_IDS = [21, 22, 23], dreamChannelOK = false;
+  function dreamCfg() {
+    var d = cfg.dream; if (!d || typeof d !== 'object') d = cfg.dream = { on: false, times: ['23:00'] };
+    if (!Array.isArray(d.times)) d.times = [];
+    d.times = d.times.filter(function (t) { return /^\d{2}:\d{2}$/.test(t); }).slice(0, 3);
+    return d;
+  }
+  function ensureDreamChannel() {
+    if (dreamChannelOK) return Promise.resolve();
+    return Promise.resolve(LN.createChannel({ id: 'ruya', name: T('Rüya beslemesi', 'Dream feed'), description: T('Seçtiğiniz saatlerde alarm', 'Alarm at the times you choose'), importance: 4, visibility: 1, vibration: true }))
+      .then(function () { dreamChannelOK = true; }, function () { dreamChannelOK = true; });
+  }
+  function applyDream() {
+    var d = dreamCfg();
+    return LN.cancel({ notifications: DREAM_IDS.map(function (i) { return { id: i }; }) }).catch(function () {}).then(function () {
+      if (!d.on || !d.times.length) return;
+      return ensurePermission().then(function (ok) {
+        if (!ok) return;
+        return ensureDreamChannel().then(function () {
+          return LN.schedule({ notifications: d.times.map(function (t, i) {
+            var hm = t.split(':');
+            return { id: DREAM_IDS[i], title: T('Rüya beslemesi vakti', 'Dream feed time'), body: T('Belirlediğiniz saat geldi.', 'The time you set has arrived.'),
+              channelId: 'ruya', schedule: { on: { hour: +hm[0], minute: +hm[1] }, allowWhileIdle: true } };
+          }) });
+        });
+      });
+    }).catch(function () {});
+  }
+  function drawDream(parent) {
+    var d = dreamCfg();
+    var lab = document.createElement('label'); lab.className = 'chk'; lab.style.marginTop = '18px';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.on;
+    cb.onchange = function () {
+      d.on = cb.checked; save();
+      if (d.on) ensurePermission().then(function (ok) {
+        if (!ok) { d.on = false; save(); render(); toast(T('Bildirim izni verilmedi. Telefon ayarlarından açın.', 'Notification permission was not granted. Turn it on in phone settings.')); return; }
+        applyDream().then(function () { toast(T('Rüya beslemesi alarmı açıldı', 'Dream feed alarm turned on')); });
+      }); else applyDream();
+      render();
+    };
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + T('Rüya beslemesi alarmı', 'Dream feed alarm'))); parent.appendChild(lab);
+    var p = document.createElement('p'); p.className = 'sub'; p.style.cssText = 'font-size:13px;margin:6px 0 0';
+    p.textContent = T('Seçtiğiniz saatlerde her gün bildirim gelir. En fazla 3 saat ekleyebilirsiniz.', 'You get a notification every day at the times you choose. You can add up to 3 times.');
+    parent.appendChild(p);
+    if (!d.on) return;
+    var wrap = document.createElement('div'); wrap.style.cssText = 'display:grid;gap:8px;margin-top:10px';
+    d.times.forEach(function (t, i) {
+      var r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;align-items:center';
+      var inp = document.createElement('input'); inp.type = 'time'; inp.value = t; inp.setAttribute('aria-label', T('Alarm saati', 'Alarm time')); inp.style.flex = '1';
+      inp.onchange = function () { if (!/^\d{2}:\d{2}$/.test(inp.value)) return; d.times[i] = inp.value; save(); applyDream(); };
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'chip'; rm.textContent = T('Kaldır', 'Remove');
+      rm.onclick = function () { d.times.splice(i, 1); if (!d.times.length) d.on = false; save(); applyDream(); render(); };
+      r.appendChild(inp); r.appendChild(rm); wrap.appendChild(r);
+    });
+    if (d.times.length < 3) {
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'btn sec small'; add.textContent = T('+ Saat ekle', '+ Add time');
+      add.onclick = function () { d.times.push('03:00'); save(); applyDream(); render(); };
+      wrap.appendChild(add);
+    }
+    parent.appendChild(wrap);
+  }
+
   function chip(label, pressed, fn) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'chip'; b.textContent = label;
@@ -309,6 +378,7 @@
       [4, 6, 8].forEach(function (m) { cs.appendChild(chip(m + T(' saat', ' h'), cfg.idleH === m, function () { cfg.idleH = m; save(); lastIdle = ''; render(); if (lastInfo) window.sleepIdle(lastInfo); })); });
       f.appendChild(cs); box.appendChild(f);
     }
+    drawDream(box);
     var ex = document.createElement('div'); ex.id = 'rm-exact'; box.appendChild(ex); drawExact(ex);
     var a = document.createElement('div'); a.className = 'actions'; a.style.marginTop = '14px';
     var t = document.createElement('button'); t.type = 'button'; t.className = 'btn sec small'; t.textContent = T('Deneme bildirimi (5 sn)', 'Test notification (5 s)');
@@ -330,4 +400,5 @@
   setTimeout(checkLate, 1500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(checkLate, 1200); var e = document.getElementById('rm-exact'); if (e) drawExact(e); } });
   if (cfg.on) ensurePermission().catch(function () {});
+  if (dreamCfg().on) setTimeout(applyDream, 2000);
 })();
