@@ -61,6 +61,8 @@ img{max-width:100%}
 #stage h2{margin-bottom:6px;text-transform:none;letter-spacing:0;font-size:17px}
 #stage ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 #stage .nap{margin:0;font-weight:600}
+.molabox{margin-top:12px;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--surface2,transparent)}.molabox.on{border-style:solid;border-color:var(--accent)}
+.prep{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
 .regnote{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:16px;padding:14px 16px;margin:14px 0}
 </style>
 <title>Uyku Merdiveni</title>
@@ -452,6 +454,7 @@ body.boot .regnote{animation:rise .5s .15s ease both}
     <img class="logo" src="icon-192.png" alt="" width="44" height="44">
     <div><h1>Uyku Merdiveni</h1><p id="age"></p></div>
     <button type="button" class="themebtn" id="bellbtn" aria-label="Bildirimler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg></button>
+    <button type="button" class="themebtn" id="nightbtn" aria-label="Gece modu" title="Gece modu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h7l-7 9h7"/><path d="M14 4h5l-5 6h5"/></svg></button>
     <button type="button" class="themebtn" id="themebtn" aria-label="Tema"></button>
   </header>
 
@@ -643,6 +646,8 @@ body.boot .regnote{animation:rise .5s .15s ease both}
 <script src="dress.js"></script>
 <script src="ninni.js"></script>
 <script src="tour.js"></script>
+<script src="nightmode.js"></script>
+<script>(function(){var b=document.getElementById('nightbtn');if(!b)return;var en=false;try{en=window.I18N&&window.I18N.lang==='en'}catch(e){}var l=en?'Night mode':'Gece modu';b.setAttribute('aria-label',l);b.title=l;b.addEventListener('click',function(){if(window.sleepNight)window.sleepNight.open()})})()</script>
 <script src="player.js"></script>
 <script type="module" src="firebase-sync.js"></script>
 <script>
@@ -664,6 +669,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
     chart:'<path d="M5 20V11M12 20V4M19 20v-6"/>',
     list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
     help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 3.5M12 17h.01"/>',
+    moon:'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
     therm:'<path d="M10 14.5V5a2 2 0 014 0v9.5a4 4 0 11-4 0z"/>',
     shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
   };
@@ -705,6 +711,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   menu.addEventListener('click',function(e){
     var b=e.target.closest('[data-sec],[data-go]');if(!b)return;
     if(b.hasAttribute('data-sec'))showSec(b.getAttribute('data-sec'));
+    else if(b.getAttribute('data-go')==='night'){if(window.sleepNight)window.sleepNight.open()}
     else if(b.getAttribute('data-go')==='dress'){if(window.sleepDress)window.sleepDress.open()}
     else if(b.getAttribute('data-go')==='tour'){if(window.sleepTour)window.sleepTour.open()}
     else if(b.getAttribute('data-go')==='articles'){if(window.sleepArticles)window.sleepArticles()}

@@ -217,5 +217,5 @@
     if (a === 'unsave') { var s2 = sel(); delete s2[S.kind + S.g]; lset(KSEL, JSON.stringify(s2)); draw(); return; }
   });
 
-  window.sleepRoutines = { all: R };
+  window.sleepRoutines = { all: R, open: open };
 })();

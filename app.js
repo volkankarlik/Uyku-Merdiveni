@@ -17,7 +17,7 @@
   var CRY=[T('Hiç','None'),T('Az','A little'),T('Orta','Moderate'),T('Çok','A lot')];
   var LS='uyku-merdiveni-v1', LSS='uyku-merdiveni-ayar';
   var records=[], dbCol=null, imported=false, pendingDel=null, sheet=null, toastTimer=null;
-  var settings={target:3,bed:'20:00',birth:'',fade:0,shift:0,wake:'07:00',naps:0,winMode:'age',fadeType:'touch',name:'',due:'',chkOn:true,chkMin:30,chkLead:5};
+  var settings={target:3,bed:'20:00',birth:'',fade:0,shift:0,wake:'07:00',naps:0,winMode:'age',fadeType:'touch',name:'',due:'',chkOn:true,chkMin:30,chkLead:5,mola:0};
   function $(id){return document.getElementById(id)}
   try{var s=JSON.parse(localStorage.getItem(LSS)||'null'); if(s) settings=Object.assign(settings,s);}catch(e){}
   try{records=JSON.parse(localStorage.getItem(LS)||'[]');}catch(e){records=[];}
@@ -82,8 +82,10 @@
     var el=$('toast');el.textContent=t;el.hidden=false;
     clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true},3200);
   }
+  function molaOn(){return !!settings.mola&&Date.now()-settings.mola<14*864e5}
   function addRec(r){
     r.created=Date.now();
+    if(molaOn()&&isSleep(r))r.mola=1;
     if(dbCol){
       return dbCol.add(r).catch(function(){toast(T('Kaydedilemedi, tekrar deneyin','Could not save, try again'))});
     }
@@ -198,7 +200,7 @@
     }
     /* 6) İlerleme: son 5 günde dalma süresi önceki 5 güne göre belirgin kısaldı */
     var D5=5*864e5,cur=[],prev=[];
-    records.forEach(function(r){if(isSleep(r)&&typeof r.settle==='number'&&isFinite(r.settle)){if(r.start>t-D5)cur.push(r.settle);else if(r.start>t-2*D5)prev.push(r.settle)}});
+    records.forEach(function(r){if(isSleep(r)&&!r.mola&&typeof r.settle==='number'&&isFinite(r.settle)){if(r.start>t-D5)cur.push(r.settle);else if(r.start>t-2*D5)prev.push(r.settle)}});
     if(cur.length>=3&&prev.length>=3){
       var ac=cur.reduce(function(x,y){return x+y},0)/cur.length,ap=prev.reduce(function(x,y){return x+y},0)/prev.length,pid='ilerle-'+Math.floor(t/D5);
       if(ap-ac>=3&&ac<=ap*0.75&&!closed[pid])
@@ -291,13 +293,15 @@
     $('ladder').innerHTML=h;
   }
 
+  function progSleeps(){return sleepsSorted().filter(function(r){return !r.mola})}
   function sleepsSorted(){
     return records.filter(function(r){return isSleep(r)&&typeof r.support==='number'}).sort(function(a,b){return b.start-a.start});
   }
 
   function renderReady(){
-    var tg=settings.target,last=sleepsSorted().slice(0,6),h='',fa=age(new Date()).f;
-    if(UykuGuide.ready(fa)){h='<p>'+UykuGuide.ready(fa)+'</p>';}
+    var tg=settings.target,last=progSleeps().slice(0,6),h='',fa=age(new Date()).f;
+    if(molaOn()){h='<p>'+T('Mola modundasınız. Bu günlerde destek basamağını azaltma önerisi gösterilmez. Mola sırasındaki uykular ilerleme hesabına katılmaz.','Break mode is on. No suggestions to lower the support step are shown now. Sleeps logged during the break are left out of the progress calculation.')+'</p>';}
+    else if(UykuGuide.ready(fa)){h='<p>'+UykuGuide.ready(fa)+'</p>';}
     else if(tg===0){h='<p>'+T('Hedefiniz desteksiz uyku. Kayıt tutmaya devam edin.','Your target is sleeping without support. Keep logging.')+'</p>';}
     else if(last.length<4){h='<p>'+T('Birkaç uyku kaydedince hedefi azaltma zamanının gelip gelmediği burada görünür.','After a few logged sleeps, this shows whether it is time to lower your target.')+'</p>';}
     else{
@@ -314,7 +318,13 @@
     var sl=last.filter(function(r){return typeof r.settle==='number'&&r.settle>0}).slice(0,6);
     if(sl.length>=3){var avg=Math.round(sl.reduce(function(a,r){return a+r.settle},0)/sl.length);var half=Math.floor(sl.length/2),newer=sl.slice(0,half),older=sl.slice(half);var an=newer.reduce(function(a,r){return a+r.settle},0)/newer.length,ao=older.reduce(function(a,r){return a+r.settle},0)/older.length;
       h+='<p class="sub" style="margin:8px 0 0">'+T('Son {n} uykuda ortalama {a} dk’da daldı','Over the last {n} sleeps your baby fell asleep in {a} min on average',{n:sl.length,a:avg})+(an<ao-3?T(', süre kısalıyor.',', and it is getting shorter.'):an>ao+3?T(', süre uzuyor.',', and it is getting longer.'):'.')+'</p>';}
-    $('ready').innerHTML=h;
+    $('ready').innerHTML=h+molaHTML(fa);
+  }
+  function molaHTML(fa){
+    if(!(fa>=4))return '';
+    if(molaOn()){var dd=Math.max(1,Math.ceil((Date.now()-settings.mola)/864e5));
+      return '<div class="molabox on"><p class="sub" style="margin:0 0 8px;text-align:left">'+T('Mola modu: {d}. gün. Hastalık, diş ya da zor bir dönemde bir adım geri gitmek normaldir, başarısız olmazsınız.','Break mode: day {d}. Stepping back during illness, teething or a rough patch is normal, it is not failing.',{d:dd})+'</p><div class="chips"><button type="button" class="chip" data-act="molaoff">'+T('Molayı bitir','End break')+'</button></div></div>';}
+    return '<div class="molabox"><p class="sub" style="margin:0 0 8px;text-align:left">'+T('Hasta, dişi çıkıyor ya da zor bir dönemde mi? Molaya alın; öneriler durur, bu günlerin kayıtları ilerlemeyi bozmaz.','Ill, teething or in a rough patch? Take a break: suggestions pause and these days do not affect progress.')+'</p><div class="chips"><button type="button" class="chip" data-act="molaon">'+T('Mola ver','Take a break')+'</button></div></div>';
   }
 
   function cryTxt(r){return (r.cry!=null&&CRY[r.cry])?' · '+T('ağlama','crying')+(EN?': ':' ')+CRY[r.cry].toLowerCase():''}
@@ -388,7 +398,8 @@
   function FLT(t){return t==='carry'?UykuGuide.fadeCarry:UykuGuide.fade}
   function FL(){return settings.fadeType==='carry'?UykuGuide.fadeCarry:UykuGuide.fade}
   function fadeSuggestion(){
-    var st=settings.fade,ty=settings.fadeType||'touch',last=sleepsSorted().filter(function(r){return r.fade===st&&(r.fadeT||'touch')===ty}).slice(0,3);
+    if(molaOn())return {txt:T('Mola modundasınız. Aşama önerileri durdu. Hazır olunca Molayı bitirin, kaldığınız aşamadan devam edersiniz.','Break mode is on. Stage suggestions are paused. End the break when you are ready and continue from the same stage.'),act:'molaoff',btn:T('Molayı bitir','End break')};
+    var st=settings.fade,ty=settings.fadeType||'touch',last=progSleeps().filter(function(r){return r.fade===st&&(r.fadeT||'touch')===ty}).slice(0,3);
     if(last.length<3)return {txt:T('Bu aşamada henüz 3 uyku kaydı yok. Kaydederken “Dokunuş aşaması”nı işaretleyin, ilerleme önerisi burada çıkar.','There are not yet 3 sleeps logged at this stage. Mark the “Touch stage” when logging and a suggestion to move on will appear here.')};
     var calm=last.filter(function(r){return r.cry<=1&&(!r.settle||r.settle<=25)}).length,heavy=last.filter(function(r){return r.cry===3}).length;
     if(heavy>=2&&st>0)return {txt:T('Son 3 uykunun {h}’ünde ağlama yoğundu. Bir önceki aşamaya dönmek makul.','Crying was heavy in {h} of the last 3 sleeps. Going back one stage is reasonable.',{h:heavy}),act:'fadedown',btn:T('Bir önceki aşamaya dön','Go back one stage')};
@@ -399,6 +410,8 @@
   function renderFade(now){
     var el=$('fade'),a=age(now),TTL=T('Kademeli geçiş','Gradual change');
     if(a.none){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Önce Menü > Bebek profili bölümünden doğum tarihini girin.','First enter your baby’s birth date under Menu > Baby profile.')+'</p>';el.hidden=false;return;}
+    if(a.f>=4&&a.f<5){
+      el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0 0 10px">'+T('Bu bölüm 5. aydan itibaren açılır. 4. ayda acele etmeden temeli atabilirsiniz:','This section opens from 5 months. At 4 months you can lay the groundwork without rushing:')+'</p><ul class="prep"><li>'+T('Uyanıklık penceresini takip edin, uykulu işaretlerine bakın.','Follow the wake window and watch for sleepy cues.')+'</li><li>'+T('Her akşam aynı sırayla kısa bir rutin yapın.','Do a short routine in the same order every evening.')+'</li><li>'+T('Kayıt girerken bebeğin hangi destekle daldığını işaretleyin, 5. ayda ilerlemeyi görürsünüz.','When logging, mark the support your baby uses to fall asleep, so you can see progress at 5 months.')+'</li><li>'+T('Güvenli uyku kurallarını gözden geçirin. Dönmeye başladıysa kundağı bırakın.','Review safe sleep. Stop swaddling if your baby has started to roll.')+'</li></ul><p class="sub" style="margin:10px 0 0">'+T('4. ay uyku gerilemesinin sık anıldığı bir dönem. Uykular bozulduysa geçici olabilir. Erken doğan bebeklerde düzeltilmiş yaş kullanılır.','The 4-month sleep regression is common. If sleep got worse it may be temporary. Corrected age is used for premature babies.')+'</p><div class="chips" style="margin-top:12px"><button type="button" class="chip" data-act="rutinac">'+T('Uyku rutini önerisi','Sleep routine ideas')+'</button><button type="button" class="chip" data-act="artac" data-val="guvenli">'+T('Güvenli uyku','Safe sleep')+'</button><button type="button" class="chip" data-act="artac" data-val="pencere">'+T('Uyanıklık penceresi','Wake windows')+'</button></div>';el.hidden=false;return;}
     if(a.f<5){el.innerHTML='<h2 style="margin-bottom:6px">'+TTL+'</h2><p class="sub" style="margin:0">'+T('Bu bölüm 5 ay ve sonrası için hazırlandı. O zamana kadar kayıt girerken bebeğin hangi destekle daldığını işaretlemeniz ilerlemeyi görmenizi sağlar. Erken doğan bebeklerde düzeltilmiş yaş kullanılır.','This section opens at 5 months. Until then, marking the support your baby uses at each sleep lets you see progress later. Corrected age is used for premature babies.')+'</p>';el.hidden=false;return;}
     var F=FL(),carry=settings.fadeType==='carry',h='<h2 style="margin-bottom:6px">'+TTL+'</h2>';
     if(a.f<6)h+='<p class="sub" style="margin:0 0 12px">'+T('5-6. aylarda bazı bebekler hazırdır, bazıları değil. Kaynaklara göre bu tür yöntemler yaklaşık 4-6. aydan itibaren başlatılabilir. Emin değilseniz önce doktorunuza danışın. Acele etmeyin, bebek zorlanıyorsa bir önceki aşamada kalın.','At 5-6 months some babies are ready and some are not. Sources say methods like these can start from around 4-6 months. If unsure, ask your doctor first. No rush, stay at the previous stage if your baby finds it hard.')+'</p>';
@@ -720,6 +733,10 @@
     if(act==='lang'){IL.setPref(b.getAttribute('data-val'));return;}
     if(act==='sleep'||act==='wake'||act==='nw'||act==='marker'){pendingDel=null;openSheet(act);return;}
     if(act==='coachclose'){var cc=coachClosed();cc[b.getAttribute('data-id')]=Date.now();try{localStorage.setItem('uyku-koc-kapat',JSON.stringify(cc))}catch(e){}renderStatus(new Date());return;}
+    if(act==='molaon'){settings.mola=Date.now();saveSettings();render();toast(T('Mola modu açıldı','Break mode on'));return;}
+    if(act==='molaoff'){settings.mola=0;saveSettings();render();toast(T('Mola bitti','Break ended'));return;}
+    if(act==='rutinac'){if(window.sleepRoutines&&window.sleepRoutines.open)window.sleepRoutines.open();return;}
+    if(act==='artac'){if(window.sleepArticles)window.sleepArticles(b.getAttribute('data-val'));return;}
     if(act==='dressopen'){if(window.sleepDress)window.sleepDress.open();return;}
     if(act==='dressclose'){try{localStorage.setItem('uyku-giy-kapat',b.getAttribute('data-d')||'')}catch(e){}renderStatus(new Date());return;}
     if(act==='regread'){if(window.sleepArticles)window.sleepArticles('gerileme');return;}
@@ -880,14 +897,50 @@
   $('bed').value=settings.bed;$('birth').value=settings.birth||'';$('due').value=settings.due||'';$('bname').value=settings.name||'';
   renderLang();
   render();
-  /* Uygulama simgesine uzun basma kısayolları (Android) ve ?quick=sleep|wake bağlantısı: ilgili kayıt penceresini açar */
+  /* Hızlı kayıt: tek dokunuşla "uyudu" / "uyandı". Uygulama simgesi kısayolları ve Gece modu bunu kullanır. */
+  var lastUndo=null;
+  function findQuick(ts){var f=null;records.forEach(function(r){if(r.quick&&r.start===ts)f=r});return f}
+  function quickState(){var st=derive(new Date());return {ongoing:st.ongoing?{start:st.ongoing.start,kind:st.ongoing.kind}:null,lastWake:st.lastWake||0,birth:!!settings.birth}}
+  function quickSleep(){
+    if(!settings.birth)return {ok:false,msg:T('Önce Menü > Bebek profili bölümünden doğum tarihini girin','First enter the birth date under Menu > Baby profile')};
+    var ts=Date.now(),st=derive(new Date()),hr=new Date().getHours();
+    if(st.ongoing){
+      if(ts-st.ongoing.start<16*3600e3)return {ok:false,msg:T('Zaten uyuyor görünüyor. Uyandıysa “Uyandı”ya basın.','Already marked as asleep. If awake, tap “Woke up”.')};
+      updRec(st.ongoing.id,{end:ts});
+    }
+    addRec({kind:(hr>=18||hr<5)?'night':'nap',start:ts,end:null,quick:1});
+    lastUndo={t:'sleep',ts:ts};
+    return {ok:true,ts:ts,msg:T('Uykuya daldı olarak kaydedildi','Logged as fell asleep')};
+  }
+  function quickWake(){
+    if(!settings.birth)return {ok:false,msg:T('Önce Menü > Bebek profili bölümünden doğum tarihini girin','First enter the birth date under Menu > Baby profile')};
+    var ts=Date.now(),st=derive(new Date());
+    if(!st.ongoing)return {ok:false,msg:T('Açık bir uyku kaydı yok','There is no sleep in progress')};
+    if(ts<=st.ongoing.start)return {ok:false,msg:T('Uyanış saati uykunun başlangıcından önce olamaz','Wake-up time cannot be before the start of sleep')};
+    updRec(st.ongoing.id,{end:ts});
+    lastUndo={t:'wake',id:st.ongoing.id};
+    return {ok:true,msg:T('Uyandı olarak kaydedildi','Logged as woke up')};
+  }
+  function quickUndo(){
+    var u=lastUndo;lastUndo=null;if(!u)return false;
+    if(u.t==='sleep'){var r=findQuick(u.ts);if(r)delRec(r.id);}
+    else if(u.t==='wake')updRec(u.id,{end:null});
+    return true;
+  }
+  window.sleepQuick={sleep:quickSleep,wake:quickWake,undo:quickUndo,state:quickState};
+  function toastUndo(msg,withUndo){
+    var el=$('toast');el.textContent='';
+    var sp=document.createElement('span');sp.textContent=msg;el.appendChild(sp);
+    if(withUndo){var b=document.createElement('button');b.type='button';b.textContent=T('Geri al','Undo');b.style.cssText='margin-left:12px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 4px';
+      b.onclick=function(){if(quickUndo())toast(T('Geri alındı','Undone'));else el.hidden=true;};el.appendChild(b);}
+    el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true},7000);
+  }
   var lastQ={a:'',t:0};
   window.uykuQuick=function(act){
     if(act!=='sleep'&&act!=='wake')return true;
     var n=Date.now();if(lastQ.a===act&&n-lastQ.t<8000)return true;
     lastQ={a:act,t:n};
-    if(!settings.birth)return true;
-    try{if(sheet)closeSheet();pendingDel=null;openSheet(act);}catch(e){return false}
+    try{if(sheet)closeSheet();pendingDel=null;var r=act==='sleep'?quickSleep():quickWake();toastUndo(r.msg,r.ok);}catch(e){return false}
     return true;
   };
   try{var qm=/[?&]quick=(sleep|wake)\b/.exec(location.search);if(qm)setTimeout(function(){window.uykuQuick(qm[1])},600)}catch(e){}
