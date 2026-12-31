@@ -1,10 +1,11 @@
-/* Kullanım turu: yeni kullanıcıya doğum tarihini girdikten sonra bir kez gösterilen 4 kartlık kısa tanıtım.
+/* Kullanım turu: yeni kullanıcıya doğum tarihini girdikten sonra bir kez gösterilen 5 kartlık kısa tanıtım.
    Eski kullanıcılara otomatik gösterilmez. Menü > "Kullanım turu" ile tekrar açılır. */
 (function () {
   var T = window.T || function (a) { return a; };
   function lget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var KF = 'uyku-tur';
+  var IS_NAT = false; try { IS_NAT = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) {}
   function hasBirth() { try { var o = JSON.parse(lget('uyku-merdiveni-ayar') || '{}') || {}; return !!o.birth; } catch (e) { return false; } }
 
   var A = 'var(--accent)', L = 'var(--line)', M = 'var(--muted)', F = 'var(--fg)', SF = 'var(--soft)';
@@ -30,6 +31,15 @@
         return svg('<rect x="14" y="58" width="212" height="14" rx="7" fill="' + L + '"/><rect x="104" y="58" width="62" height="14" rx="7" fill="' + A + '"/>' +
           txt(135, 50, T('uyku penceresi', 'sleep window'), 10, 700, F) + txt(14, 96, T('uyandı', 'woke up'), 9.5, 600, M, 'start') + txt(226, 96, T('yatış', 'bedtime'), 9.5, 600, M, 'end') +
           '<circle cx="104" cy="65" r="9" fill="' + SF + '" stroke="' + A + '" stroke-width="2"/>');
+      } },
+    { t: ['Hızlı yollar', 'Quick ways in'],
+      d: IS_NAT ? ['Uygulama simgesine uzun basın: “Uykuya geç” ve “Uyandı” ekranı açmadan kaydeder. Üst sağdaki zZ düğmesi karanlık, tek düğmeli Gece modunu açar. Yanlış olduysa “Geri al” var.', 'Long-press the app icon: “Fell asleep” and “Woke up” log instantly. The zZ button at the top right opens a dark one-button Night mode. Use “Undo” if you tapped by mistake.']
+                : ['Üst sağdaki zZ düğmesi karanlık, tek düğmeli Gece modunu açar: bebek uyurken tek dokunuşla uyudu/uyandı kaydedersiniz. Yanlış olduysa “Geri al” var.', 'The zZ button at the top right opens a dark one-button Night mode: log fell asleep / woke up with one tap. Use “Undo” if you tapped by mistake.'],
+      s: function () {
+        var left = IS_NAT ? '<rect x="14" y="14" width="104" height="52" rx="12" fill="' + SF + '" stroke="' + L + '"/>' + txt(66, 36, T('Uykuya geç', 'Fell asleep'), 10, 700, F) + txt(66, 55, T('Uyandı', 'Woke up'), 10, 700, F) +
+          '<rect x="46" y="78" width="40" height="40" rx="11" fill="' + A + '"/><path d="M58 92h10l-10 12h10" fill="none" stroke="var(--accent-fg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' : '';
+        var cx = IS_NAT ? 182 : 120;
+        return svg(left + '<circle cx="' + cx + '" cy="62" r="30" fill="' + SF + '" stroke="' + A + '" stroke-width="2"/><path d="M' + (cx - 11) + ' 55h12l-12 14h12" fill="none" stroke="' + A + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M' + (cx + 4) + ' 48h8l-8 9h8" fill="none" stroke="' + A + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' + txt(cx, 114, T('Gece modu', 'Night mode'), 10, 700, F));
       } },
     { t: ['Gerisi Ses ve Menü’de', 'The rest is in Sound and Menu'],
       d: ['Ses sekmesinde beyaz gürültü ve ninni önerileri, Menü’de bildirimler, aile kodu, makaleler ve “Ne giydirelim?” bulunur. Bu turu Menü’den tekrar açabilirsiniz.', 'The Sound tab has white noise and lullaby ideas. Menu has notifications, family code, articles and “What to dress baby in”. You can reopen this tour from Menu.'],

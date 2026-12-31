@@ -109,6 +109,30 @@
             ['Gece beslenme: bebek 5 saat ya da daha uzun uyuduktan sonra ağlayarak uyanırsa büyük olasılıkla açtır. Daha erken uyanırsa önce emzik, kucak ya da kısa teselli ile “aç mı, teselli mi?” anlamaya çalışın.', 'Night feeds: if your baby wakes crying after 5 hours or more of sleep, they are probably hungry. If earlier, first try a pacifier, a cuddle or brief comfort to work out whether it is hunger or comfort.']) +
           P('<b>Dürüst özet:</b> uykuyu en çok düzenli rutin, doğru uyanıklık süresi ve gün içinde yeterli beslenme etkiler.', '<b>Honest summary:</b> sleep is shaped most by a steady routine, the right wake windows and enough feeding during the day.');
       } },
+    { id: 'ruya', g: 'b', t: ['Rüya beslemesi nedir?', 'What is a dream feed?'],
+      s: ['Bebek uykudayken geceden önce yapılan son besleme.', 'A last feed given late in the evening while the baby is asleep.'],
+      b: function () {
+        return P('<b>Rüya beslemesi</b>, bebek uyurken ya da yarı uykulu haldeyken, genellikle akşam 22:00-23:00 gibi yapılan ek bir beslenmedir (emzirme ya da biberon). Amaç, gece uykusunun ilk uzun kısmını biraz daha uzatmaktır.', 'A <b>dream feed</b> is an extra feed (breast or bottle) given while the baby is asleep or half asleep, usually around 10-11 pm. The aim is to stretch the first long part of the night a little longer.') +
+          H('Nasıl yapılır?', 'How is it done?') +
+          L(['Bebeği ışığı yakmadan, sessizce kucağınıza alın. Konuşmadan ve oyalamadan besleyin.', 'Pick your baby up quietly without turning the lights on. Feed without talking or playing.'],
+            ['Bebek tam uyanmaz ama <b>yutabilecek kadar</b> uyanık olur. Yutmuyorsa, öksürüyorsa ya da tam uyandıysa durun.', 'Your baby does not fully wake but is <b>awake enough to swallow</b>. If they are not swallowing, cough, or wake up fully, stop.'],
+            ['Biberonu ağzında bırakmayın, yatakta ya da yatar pozisyonda beslemeyin. Bebeği dik tutun, ardından yine sırtüstü kendi yatağına koyun.', 'Never prop the bottle or feed lying down in bed. Hold your baby upright, then put them back on their back in their own bed.'],
+            ['Beslerken uyuyakalmamak için koltukta ya da yatakta oturmayın. Kendinizi çok yorgun hissediyorsanız beslemeyi başka bir zamana alın.', 'Do not feed on a sofa or in your bed if you might fall asleep. If you are very tired, move the feed to another time.']) +
+          H('İşe yarıyor mu?', 'Does it work?') +
+          L(['Bazı bebeklerde gece uykusunun ilk kısmını uzatabilir, bazılarında hiçbir fark yapmaz, bazılarında ise bebeği uyandırıp uykuyu böler.', 'For some babies it can lengthen the first stretch of night sleep, for others it makes no difference, and for some it wakes the baby and breaks the sleep.'],
+            ['Güçlü bilimsel kanıt yok. Uyku danışmanlarının sık önerdiği bir yöntemdir, resmî bir tavsiye değildir.', 'There is no strong scientific evidence. Sleep consultants often suggest it, but it is not an official recommendation.'],
+            ['Denemek istiyorsanız 1-2 hafta deneyin. Gece uyku sürenizde fark görmezseniz ya da bebek her seferinde tam uyanıyorsa bırakın.', 'If you want to try it, give it 1-2 weeks. If you see no difference in night sleep, or your baby fully wakes every time, drop it.']) +
+          H('Kimler için uygun?', 'Who is it for?') +
+          L(['Genelde 2-6 aylık bebeklerde kullanılır. Yeni doğanlarda sık beslenme zaten gerekir, ayrı bir rüya beslemesine gerek yoktur.', 'Mostly used for babies of about 2-6 months. Newborns already need frequent feeds, so a separate dream feed is not needed.'],
+            ['Kilo alımı, beslenme ya da reflü konusunda sorun varsa, gece beslemelerini azaltmadan önce doktora danışın.', 'If there are concerns about weight gain, feeding or reflux, check with your doctor before cutting night feeds.'],
+            ['Emziren anneler için süt üretimini korumaya da yardım edebilir. Bırakma kararı bebeğin ve sizin durumunuza bağlıdır.', 'For breastfeeding mothers it can also help protect milk supply. When to stop depends on you and your baby.']) +
+          H('Ne zaman bırakılır?', 'When to stop') +
+          L(['Bebek rüya beslemesi olmadan da gece boyunca uzun uyuyorsa.', 'When your baby sleeps long stretches without it.'],
+            ['Beslenirken sürekli uyanıyor ya da beslenmeyi reddediyorsa.', 'When your baby keeps waking or refuses the feed.'],
+            ['Diş çıktıktan sonra gece süt verildiyse dişleri temizlemeyi ihmal etmeyin. Doktorunuz ya da diş hekiminizle konuşun.', 'Once teeth come in, do not skip cleaning them after a night milk feed. Talk to your doctor or dentist.']) +
+          P('Uygulamada <b>Menü &gt; Bildirimler</b> bölümünden rüya beslemesi için alarm kurabilirsiniz. Alarm tipini bebeği uyandırmayacak şekilde seçin.', 'In the app you can set an alarm for the dream feed under <b>Menu &gt; Notifications</b>. Choose an alarm type that will not wake the baby.') +
+          P('<i>Bu bilgi geneldir, doktor önerisinin yerini tutmaz.</i>', '<i>This is general information and does not replace medical advice.</i>');
+      } },
     { id: 'hatalar', g: 'b', t: ['Uykudan uyandırabilecek yiyecek ve beslenme hataları', 'Foods and feeding mistakes that can wake babies'],
       s: ['Reflü, alerji, geç ve ağır öğün, şekerli gıdalar.', 'Reflux, allergies, late heavy meals, sugary foods.'],
       b: function () {
