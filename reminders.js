@@ -494,6 +494,54 @@
     };
     hb.appendChild(t);
   }
+  /* Aylık uyku rehberi bildirimi: bebeğin "X aylık oldu" günü sabah 10:00'da yerel olarak kurulur. Ayrı açma/kapama yok. */
+  var MONTH_IDS = [31, 32, 33, 34, 35, 36], monthlyBusy = false;
+  function pdate(v) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function applyMonthly() {
+    if (monthlyBusy) return; monthlyBusy = true;
+    function done() { monthlyBusy = false; }
+    try {
+      LN.checkPermissions().then(function (p) {
+        if (!p || p.display !== 'granted') { done(); return; }
+        var st = {}; try { st = JSON.parse(localStorage.getItem('uyku-merdiveni-ayar') || '{}') || {}; } catch (e) {}
+        var base = pdate(st.birth), du = pdate(st.due);
+        var ids = MONTH_IDS.map(function (i) { return { id: i }; });
+        if (!base) { LN.cancel({ notifications: ids }).then(done, done); return; }
+        if (du && du.getTime() > base.getTime() && du.getTime() - base.getTime() <= 150 * 864e5) base = du;
+        var nm = (st.name || '').trim(), now = Date.now(), list = [];
+        for (var k = 1; k <= 18 && list.length < MONTH_IDS.length; k++) {
+          var mo = base.getMonth() + k, dim = new Date(base.getFullYear(), mo + 1, 0).getDate();
+          var d = new Date(base.getFullYear(), mo, Math.min(base.getDate(), dim), 10, 0, 0);
+          if (d.getTime() > now + 60000) list.push({ k: k, d: d });
+        }
+        var ns = list.map(function (o, i) {
+          return {
+            id: MONTH_IDS[i], channelId: 'ay', extra: { go: 'guide' },
+            title: nm ? T(nm + ' ' + o.k + ' aylık oldu 🎉', nm + ' is ' + o.k + (o.k === 1 ? ' month' : ' months') + ' old 🎉') : T('Bebeğiniz ' + o.k + ' aylık oldu 🎉', 'Your baby is ' + o.k + (o.k === 1 ? ' month' : ' months') + ' old 🎉'),
+            body: T('Bu ayın uyku rehberine bakalım mı?', 'Shall we look at this month’s sleep guide?'),
+            schedule: { at: o.d }
+          };
+        });
+        Promise.resolve(LN.createChannel({ id: 'ay', name: T('Aylık uyku rehberi', 'Monthly sleep guide'), description: T('Bebeğinizin aylık gününde hatırlatma', 'Reminder on your baby’s monthly birthday'), importance: 3, visibility: 1 })).catch(function () {})
+          .then(function () { return LN.cancel({ notifications: ids }); }).catch(function () {})
+          .then(function () { return ns.length ? LN.schedule({ notifications: ns }) : null; })
+          .then(done, done);
+      }).catch(done);
+    } catch (e) { done(); }
+  }
+  function openGuide() {
+    var t = document.querySelector('.tabbar [data-tab=ladder]'), g = document.querySelector('.seg [data-sub=guide]');
+    if (t) t.click(); if (g) g.click();
+  }
+  try {
+    LN.addListener('localNotificationActionPerformed', function (ev) {
+      var x = ev && ev.notification && ev.notification.extra;
+      if (x && x.go === 'guide') setTimeout(openGuide, 500);
+    });
+  } catch (e) {}
+  setTimeout(applyMonthly, 3000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(applyMonthly, 2500); });
+
   render();
   rateCard();
   showWarn();
