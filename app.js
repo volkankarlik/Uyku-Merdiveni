@@ -939,6 +939,7 @@
     else if(u.t==='wake')updRec(u.id,{end:null});
     return true;
   }
+  window.sleepMola={on:function(){settings.mola=Date.now();saveSettings();render();toast(T('Mola modu açıldı','Break mode on'))},isOn:molaOn};
   window.sleepQuick={sleep:quickSleep,wake:quickWake,undo:quickUndo,state:quickState};
   function toastUndo(msg,withUndo){
     var el=$('toast');el.textContent='';
